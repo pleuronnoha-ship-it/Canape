@@ -48,6 +48,30 @@ main{max-width:980px;margin:0 auto;padding:0 16px 28px}
 
 <main>
 <style>
+body.src .stage,body.src #urlForm,body.src #urlErr,body.src #callCard,body.src #invite,body.src #shareCard,body.src .tips{display:none!important}
+.srcCard{margin-top:6px}
+.steps{margin:14px 0 0;padding-left:20px;color:var(--mute);font-size:15px}
+.steps li{margin-bottom:6px}
+.steps b{color:var(--ink)}
+</style>
+<section id="srcCard" class="card srcCard" aria-label="Mode diffusion" hidden>
+  <div class="h"><span id="srcDot" class="dot" hidden></span><span id="srcTitle">Mode diffusion</span></div>
+  <p id="srcSub" class="sub"></p>
+  <div class="btns">
+    <button id="btnSrcShare" class="hot" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6H4zm8 1.5 3.5 3.5H13v3h-2v-3H8.5L12 7.5z"/></svg>
+      <span id="btnSrcShareText">Choisir l'onglet à diffuser</span>
+    </button>
+    <button id="btnSrcQuit" class="ghost" type="button">Quitter le mode diffusion</button>
+  </div>
+  <ol class="steps">
+    <li>Ouvre ce que tu veux regarder dans <b>un autre onglet Chrome</b>.</li>
+    <li>Touche « Choisir l'onglet à diffuser », sélectionne cet onglet et <b>laisse cochée l'option qui partage le son</b>.</li>
+    <li>Regarde et écoute sur ton téléphone : <b>le son ne sort plus de l'ordi</b>, tu peux couper ses haut-parleurs.</li>
+  </ol>
+</section>
+
+<style>
 .stage{margin:0 -16px}
 .screen{position:relative;aspect-ratio:16/9;background:#000;overflow:hidden}
 .screen iframe,#player{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -108,7 +132,7 @@ main{max-width:980px;margin:0 auto;padding:0 16px 28px}
 .sub{color:var(--mute);font-size:15px;margin:4px 0 0}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .btns button{flex:1 1 auto}
-.call .h{display:flex;align-items:center;gap:8px}
+.h{display:flex;align-items:center;gap:8px}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--live);box-shadow:0 0 0 0 #46c9a880;animation:pulse 1.6s infinite;flex:none}
 @keyframes pulse{70%{box-shadow:0 0 0 9px #46c9a800}100%{box-shadow:0 0 0 0 #46c9a800}}
 .link{margin-top:12px;background:#0e0b0f;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
@@ -154,6 +178,7 @@ main{max-width:980px;margin:0 auto;padding:0 16px 28px}
         <span id="btnShareScreenText">Partager mon écran</span>
       </button>
       <button id="btnViewShare" class="soft" type="button" hidden>Voir son écran</button>
+      <button id="btnSrcMode" class="ghost" type="button" hidden>Mode diffusion</button>
     </div>
   </section>
 </div>
@@ -233,6 +258,9 @@ if (!code) {
   try { history.replaceState(null, '', '#' + code); } catch (e) { location.hash = code; }
 }
 addEventListener('hashchange', () => location.reload());
+// « Mode diffusion » : cet ordi sert seulement d'écran pour les téléphones de la salle (mémorisé pour cet onglet).
+let isSource = false;
+try { isSource = sessionStorage.getItem('canape-src-' + code) === '1'; } catch (e) {}
 const roomUrl = location.href.split('#')[0] + '#' + code;
 
 // Identifiant de cet onglet (pour savoir qui a fait quoi).
@@ -276,22 +304,28 @@ function cleanState(s) {
 
 let peer = null, conn = null, partnerName = '', partnerInCall = false, synced = false;
 let lastSeen = 0, joinTimer = null, connectTimer = null, roomFull = false, failCount = 0, netBad = false;
+const sources = new Map();   // côté hôte : ordis en mode diffusion (id → { conn, name, on, seen })
+let srcList = [];            // ordis en mode diffusion connus (pour l'affichage)
+let viewers = [], waitingHost = false; // côté ordi de diffusion : téléphones à qui envoyer l'écran
 
 function send(msg) {
   if (conn && conn.open) { try { conn.send(msg); } catch (e) {} }
 }
 
 // Le premier qui ouvre le lien prend le nom de la salle et devient l'hôte ; l'autre s'y connecte.
+// Un ordi en mode diffusion ne prend jamais le nom de la salle : il se branche sur l'hôte comme simple écran.
 function join() {
   clearTimeout(joinTimer);
   if (roomFull) return;
-  startPeer(true);
+  startPeer(!isSource);
 }
 function scheduleJoin(ms) { clearTimeout(joinTimer); joinTimer = setTimeout(join, ms); }
 
 function startPeer(asHost) {
   clearTimeout(joinTimer); clearTimeout(connectTimer);
   if (conn) { const c = conn; conn = null; partnerInCall = false; closeMedia(); dropShares(); try { c.close(); } catch (e) {} }
+  for (const sr of sources.values()) { try { sr.conn.close(); } catch (e) {} }
+  sources.clear(); srcList = []; viewers = [];
   if (peer) { const old = peer; peer = null; try { old.destroy(); } catch (e) {} }
   const opts = { config: { iceServers: ICE_SERVERS }, debug: 0 };
   let p;
@@ -300,11 +334,11 @@ function startPeer(asHost) {
   peer = p;
   p.on('open', () => {
     if (p !== peer) return;
-    netBad = false; failCount = 0;
+    netBad = false; failCount = 0; waitingHost = false;
     if (asHost) becomeHost();
     else {
       if (role === 'host') { offset = 0; offsetSamples = []; }
-      role = 'guest';
+      role = isSource ? 'source' : 'guest';
       connectToHost();
     }
     render();
@@ -327,7 +361,10 @@ function becomeHost() {
 function onPeerError(err, asHost) {
   const t = err && err.type;
   if (t === 'unavailable-id' && asHost) { startPeer(false); return; }   // la salle a déjà un hôte
-  if (t === 'peer-unavailable') { if (!asHost) scheduleJoin(1200); return; } // l'hôte est parti
+  if (t === 'peer-unavailable') {                                        // pas (ou plus) d'hôte
+    if (!asHost) { if (isSource) { waitingHost = true; render(); } scheduleJoin(isSource ? 3000 : 1200); }
+    return;
+  }
   if (t === 'webrtc' || t === 'negotiation-failed') return;
   if (t === 'browser-incompatible') {
     netBad = true; render();
@@ -341,7 +378,7 @@ function onPeerError(err, asHost) {
 function connectToHost() {
   if (conn && conn.open) return;
   let c = null;
-  try { c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' }); } catch (e) {}
+  try { c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json', metadata: isSource ? { src: 1 } : {} }); } catch (e) {}
   if (!c) { scheduleJoin(2000); return; }
   c.on('open', () => adoptConn(c));
   clearTimeout(connectTimer);
@@ -351,6 +388,7 @@ function connectToHost() {
 }
 
 function onIncoming(c) {
+  if (c.metadata && c.metadata.src) { c.on('open', () => adoptSource(c)); return; } // un ordi de diffusion
   c.on('open', () => {
     if (conn && conn.open && conn !== c) {
       if (Date.now() - lastSeen < 9000) {           // une 3e personne : on refuse
@@ -372,8 +410,9 @@ function adoptConn(c) {
   c.on('data', (m) => { if (c === conn) onMsg(m); });
   c.on('close', () => onConnClose(c));
   c.on('error', () => onConnClose(c));
-  send({ t: 'hello', name: myName, call: inCall, screen: !!shareStream });
-  if (role === 'host') send({ t: 'state', s: S });
+  send(isSource ? { t: 'hello', name: srcName(), src: true, screen: !!shareStream }
+                : { t: 'hello', name: myName, call: inCall, screen: !!shareStream });
+  if (role === 'host') { send({ t: 'state', s: S }); pushSources(); pushViewers(); }
   else pingBurst();
   render();
 }
@@ -381,9 +420,9 @@ function adoptConn(c) {
 function onConnClose(c) {
   if (!c || c !== conn) return;
   conn = null; partnerInCall = false;
-  closeMedia(); dropShares();
+  closeMedia(); dropShares(); viewers = [];
   render();
-  if (role === 'guest') scheduleJoin(1500);
+  if (role === 'host') pushViewers(); else scheduleJoin(1500);
 }
 
 function onMsg(m) {
@@ -418,9 +457,22 @@ function onMsg(m) {
       partnerInCall = !!m.on;
       if (!partnerInCall) closeMedia(); else maybeHostCalls();
       renderCall(); break;
+    case 'viewers':
+      if (role !== 'source' || !Array.isArray(m.ids)) return;
+      viewers = m.ids.filter((x) => typeof x === 'string' && x.length < 64).slice(0, 4);
+      callViewers(); render(); break;
+    case 'src':
+      if (role !== 'guest' || !Array.isArray(m.list)) return;
+      srcList = m.list.filter((x) => x && typeof x.id === 'string').slice(0, 4)
+        .map((x) => ({ id: x.id.slice(0, 64), name: cleanName(x.name) || 'Ordi', on: !!x.on }));
+      if (shareIn && !(conn && shareIn.peer === conn.peer) && Date.now() - shareInAt > 3000
+          && !srcList.some((x) => x.id === shareIn.peer && x.on)) closeShareIn();
+      render(); break;
     case 'full':
       roomFull = true; render();
-      showBanner('err', 'Cette salle a déjà deux personnes. Demande un nouveau lien à ton copain.');
+      showBanner('err', canShare
+        ? "Cette salle a déjà deux personnes. Si c'est ton ordi, touche « Mode diffusion » plus bas : il enverra son écran à vos téléphones sans prendre de place."
+        : 'Cette salle a déjà deux personnes. Demande un nouveau lien à ton copain.');
       try { conn.close(); } catch (e) {}
       break;
   }
@@ -440,8 +492,9 @@ function onPong(m) {
   if (big) apply();
 }
 setInterval(() => {
+  if (role === 'host') for (const [id, sr] of sources) if (Date.now() - sr.seen > 20000) { try { sr.conn.close(); } catch (e) {} dropSource(id, sr); }
   if (!conn || !conn.open) return;
-  if (role === 'guest') send({ t: 'ping', t0: Date.now() });
+  if (role !== 'host') send({ t: 'ping', t0: Date.now() });
   if (Date.now() - lastSeen > 15000) { const c = conn; try { c.close(); } catch (e) {} onConnClose(c); }
 }, 4000);
 
@@ -453,9 +506,54 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (!peer || peer.destroyed) { if (!roomFull) join(); return; }
   if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
-  if (role === 'guest' && !(conn && conn.open)) scheduleJoin(300);
+  if (role !== 'host' && !(conn && conn.open)) scheduleJoin(300);
   apply();
 });
+
+/* ================= Ordis en mode diffusion (côté hôte) ================= */
+
+function adoptSource(c) {
+  if (role !== 'host' || (sources.size >= 2 && !sources.has(c.peer))) {
+    try { c.send({ t: 'full' }); } catch (e) {}
+    setTimeout(() => { try { c.close(); } catch (e) {} }, 1200);
+    return;
+  }
+  const old = sources.get(c.peer);
+  if (old) { try { old.conn.close(); } catch (e) {} }
+  const sr = { conn: c, name: 'Ordi', on: false, seen: Date.now() };
+  sources.set(c.peer, sr);
+  c.on('data', (m) => onSrcMsg(c.peer, sr, m));
+  c.on('close', () => dropSource(c.peer, sr));
+  c.on('error', () => dropSource(c.peer, sr));
+  pushViewers(); pushSources(); render();
+}
+function onSrcMsg(id, sr, m) {
+  if (!m || typeof m !== 'object' || sources.get(id) !== sr) return;
+  sr.seen = Date.now();
+  if (m.t === 'hello') { sr.name = cleanName(m.name) || 'Ordi'; sr.on = !!m.screen; pushSources(); render(); }
+  else if (m.t === 'screen') {
+    sr.on = !!m.on;
+    if (!sr.on && shareIn && shareIn.peer === id) closeShareIn();
+    toast(sr.name + (sr.on ? ' diffuse son écran' : ' a arrêté la diffusion'));
+    pushSources(); render();
+  } else if (m.t === 'ping') { try { sr.conn.send({ t: 'pong', t0: m.t0, th: Date.now() }); } catch (e) {} }
+}
+function dropSource(id, sr) {
+  if (sources.get(id) !== sr) return;
+  sources.delete(id);
+  if (shareIn && shareIn.peer === id) closeShareIn();
+  pushSources(); render();
+}
+// Liste des téléphones à qui chaque ordi doit envoyer son écran.
+function viewerIds() { return [peer && peer.id, conn && conn.open ? conn.peer : null].filter(Boolean); }
+function pushViewers() {
+  const ids = viewerIds();
+  for (const sr of sources.values()) { try { sr.conn.send({ t: 'viewers', ids }); } catch (e) {} }
+}
+function pushSources() {
+  srcList = [...sources].map(([id, sr]) => ({ id, name: sr.name, on: sr.on }));
+  send({ t: 'src', list: srcList });
+}
 
 /* ================= Synchronisation ================= */
 
@@ -732,15 +830,22 @@ const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
   || !!(navigator.userAgentData && navigator.userAgentData.mobile)
   || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPad
 const canShare = !isMobile && window.isSecureContext && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+if (isSource && !canShare) isSource = false;                // le mode diffusion n'existe que sur ordinateur
+const srcName = () => (myName ? myName + ' (ordi)' : 'Ordi');
 let shareStream = null, shareOut = null;                    // ce que JE partage
-let shareIn = null, partnerSharing = false, shareHidden = false; // ce que mon copain partage
+const outCalls = new Map(), srcFails = new Map();           // mode diffusion : un envoi par téléphone
+let shareIn = null, partnerSharing = false, shareHidden = false, shareFrom = '', shareInAt = 0; // ce que je reçois
 
 async function startShare() {
   if (shareStream || !canShare) return;
   let s;
   try {
+    // En mode diffusion, le son de l'onglet partagé n'est plus joué par l'ordi : il ne sort que sur les téléphones.
+    const audio = isSource
+      ? { suppressLocalAudioPlayback: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      : true;
     s = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: 30 } }, audio: true,
+      video: { frameRate: { ideal: 30 } }, audio,
       selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'include',
     });
   } catch (e) {
@@ -752,15 +857,16 @@ async function startShare() {
     try { tr.contentHint = 'motion'; } catch (e) {}   // privilégie la fluidité (vidéos)
     tr.addEventListener('ended', stopShare);          // bouton « Arrêter le partage » du navigateur
   });
-  if (S.v && S.p) propose({ p: false, pos: expectedPos() }, true); // met la vidéo YouTube en pause
+  if (!isSource && S.v && S.p) propose({ p: false, pos: expectedPos() }, true); // met la vidéo YouTube en pause
   send({ t: 'screen', on: true });
   sendScreen();
   renderShare();
 }
 function sendScreen() {
+  if (isSource) { callViewers(); return; }
   if (!shareStream || shareOut || !conn || !conn.open || !peer) return;
   let mc = null;
-  try { mc = peer.call(conn.peer, shareStream, { metadata: { kind: 'screen' } }); } catch (e) {}
+  try { mc = peer.call(conn.peer, shareStream, { metadata: { kind: 'screen', room: code, name: myName } }); } catch (e) {}
   if (!mc) return;
   shareOut = mc;
   const end = () => { if (shareOut === mc) { shareOut = null; renderShare(); } };
@@ -772,13 +878,53 @@ function stopShare() {
   if (s) s.getTracks().forEach((tr) => { tr.removeEventListener('ended', stopShare); tr.stop(); });
   const mc = shareOut; shareOut = null;
   if (mc) { try { mc.close(); } catch (e) {} }
+  closeOutCalls();
   send({ t: 'screen', on: false });
-  renderShare();
+  render();
+}
+function closeOutCalls() {
+  for (const mc of outCalls.values()) { try { mc.close(); } catch (e) {} }
+  outCalls.clear();
+}
+// Mode diffusion : un envoi de l'écran vers chaque téléphone de la salle.
+function callViewers() {
+  for (const [id, mc] of outCalls) {
+    if (!shareStream || !viewers.includes(id)) { outCalls.delete(id); try { mc.close(); } catch (e) {} }
+  }
+  if (shareStream && peer && conn && conn.open) {
+    for (const id of viewers) {
+      if (outCalls.has(id) || id === peer.id || (srcFails.get(id) || 0) > 4) continue;
+      let mc = null;
+      try { mc = peer.call(id, shareStream, { metadata: { kind: 'screen', room: code, name: srcName() } }); } catch (e) {}
+      if (!mc) continue;
+      outCalls.set(id, mc);
+      let ok = false;
+      const end = () => {
+        if (outCalls.get(id) !== mc) return;
+        outCalls.delete(id);
+        if (!ok) srcFails.set(id, (srcFails.get(id) || 0) + 1);
+        renderSource();
+        setTimeout(callViewers, 2000);
+      };
+      mc.on('close', end); mc.on('error', end);
+      const pc = mc.peerConnection;
+      if (pc) pc.addEventListener('connectionstatechange', () => {
+        if (pc.connectionState === 'connected') { ok = true; srcFails.delete(id); renderSource(); }
+        if (pc.connectionState === 'failed') { try { mc.close(); } catch (e) {} end(); }
+      });
+    }
+  }
+  renderSource();
 }
 function onScreenCall(mc) {
-  if (!conn || mc.peer !== conn.peer) { try { mc.close(); } catch (e) {} return; }
+  const md = mc.metadata || {};
+  const fromPartner = !!(conn && mc.peer === conn.peer);
+  // on accepte l'écran de son copain, ou d'un ordi en mode diffusion de cette salle
+  if (isSource || (!fromPartner && md.room !== code)) { try { mc.close(); } catch (e) {} return; }
   if (shareIn && shareIn !== mc) { const old = shareIn; shareIn = null; try { old.close(); } catch (e) {} }
-  shareIn = mc; partnerSharing = true; shareHidden = false;
+  shareIn = mc; shareHidden = false; shareInAt = Date.now();
+  if (fromPartner) partnerSharing = true;
+  shareFrom = cleanName(md.name) || (fromPartner ? partnerName : '') || 'ton copain';
   mc.answer(); // on regarde seulement : rien n'est envoyé dans ce sens
   mc.on('stream', (rs) => {
     if (shareIn !== mc) return;
@@ -809,15 +955,18 @@ function dropShares() {
   closeShareIn();
   const mc = shareOut; shareOut = null;
   if (mc) { try { mc.close(); } catch (e) {} }
+  closeOutCalls();
 }
 function renderShare() {
   const who = partnerName || 'ton copain', Who = partnerName || 'Ton copain';
   const connected = !!(conn && conn.open);
   const receiving = !!(shareIn && shareVideo.srcObject);
-  $('shareView').hidden = !(receiving && !shareHidden);
-  $('shareLabel').textContent = 'Écran de ' + who;
+  const someoneSharing = partnerSharing || srcList.some((x) => x.on);
+  $('shareView').hidden = !(receiving && !shareHidden) || isSource;
+  $('shareLabel').textContent = 'Écran de ' + shareFrom;
   const btn = $('btnShareScreen'), view = $('btnViewShare');
   btn.hidden = !canShare; view.hidden = true;
+  $('btnSrcMode').hidden = !canShare || !!shareStream;
   $('btnShareScreenText').textContent = shareStream ? 'Arrêter le partage' : 'Partager mon écran';
   let title = "Partage d'écran", sub, live = false;
   if (shareStream) {
@@ -825,17 +974,50 @@ function renderShare() {
     sub = !connected ? 'Ton copain le verra dès qu’il sera connecté.'
       : shareOut ? Who + ' voit ce que tu partages. Netflix, Prime et Disney+ apparaissent en noir.'
       : 'Connexion du partage…';
-  } else if (receiving || partnerSharing) {
-    title = Who + ' partage son écran'; live = true;
+  } else if (receiving || someoneSharing) {
+    const from = receiving ? shareFrom : partnerSharing ? Who : (srcList.find((x) => x.on) || {}).name || Who;
+    title = from.charAt(0).toUpperCase() + from.slice(1) + ' partage son écran'; live = true;
     sub = !receiving ? 'Connexion du partage…' : shareHidden ? 'Le partage est masqué.' : 'Son écran s’affiche à la place de la vidéo.';
     if (receiving) { view.hidden = false; view.textContent = shareHidden ? 'Voir son écran' : 'Masquer son écran'; }
   } else if (canShare) {
-    sub = 'Montre un onglet, une fenêtre ou tout ton écran à ' + who + '. Choisis un onglet Chrome pour partager aussi le son.';
+    sub = 'Montre un onglet, une fenêtre ou tout ton écran à ' + who + ' (choisis un onglet Chrome pour partager le son). '
+      + 'Ou passe cet ordi en « Mode diffusion » pour regarder et écouter depuis ton téléphone.';
   } else {
     sub = 'Possible depuis un ordinateur (Chrome ou Edge). ' + Who + ' peut regarder depuis son téléphone.';
   }
   $('shareTitle').textContent = title; $('shareSub').textContent = sub; $('shareDot').hidden = !live;
 }
+// Écran de l'ordi en mode diffusion.
+function renderSource() {
+  $('srcCard').hidden = !isSource;
+  if (!isSource) return;
+  const n = viewers.length, sent = outCalls.size;
+  const connected = !!(conn && conn.open);
+  const phones = (k) => k + ' téléphone' + (k > 1 ? 's' : '');
+  let title, sub;
+  if (!connected) {
+    title = 'Mode diffusion';
+    sub = waitingHost
+      ? "Ouvre le lien de la salle sur ton téléphone : l'ordi s'y connectera tout seul."
+      : 'Connexion à la salle…';
+  } else if (!shareStream) {
+    title = 'Prêt à diffuser';
+    sub = 'Connecté à la salle (' + phones(n) + '). Choisis l’onglet à montrer.';
+  } else {
+    title = 'Diffusion en cours';
+    sub = 'Écran envoyé à ' + phones(sent) + (sent < n ? ' (connexion en cours…)' : '') + '. Le son ne sort plus de cet ordi.';
+  }
+  $('srcTitle').textContent = title; $('srcSub').textContent = sub;
+  $('srcDot').hidden = !shareStream;
+  $('btnSrcShareText').textContent = shareStream ? 'Arrêter la diffusion' : "Choisir l'onglet à diffuser";
+}
+function setSourceMode(on) {
+  try { if (on) sessionStorage.setItem('canape-src-' + code, '1'); else sessionStorage.removeItem('canape-src-' + code); } catch (e) {}
+  if (shareStream) stopShare();
+  if (inCall) hangUp();
+  location.reload();
+}
+
 function toggleShareView(hidden) {
   shareHidden = hidden;
   if (hidden) shareVideo.pause(); else playShare();
@@ -870,6 +1052,12 @@ function renderPill() {
   const pill = $('pill'), txt = $('pillText');
   let cls = '', text;
   if (location.protocol === 'file:') { cls = 'bad'; text = 'Ouvre la page en ligne'; }
+  else if (isSource) {
+    const n = viewers.length;
+    if (conn && conn.open) { cls = 'ok'; text = 'Diffusion · ' + n + ' téléphone' + (n > 1 ? 's' : ''); }
+    else if (netBad) { cls = 'bad'; text = 'Hors ligne, reconnexion…'; }
+    else text = 'Diffusion · en attente';
+  }
   else if (roomFull) { cls = 'bad'; text = 'Salle pleine'; }
   else if (conn && conn.open) { cls = 'ok'; text = 'Avec ' + (partnerName || 'ton copain'); }
   else if (netBad) { cls = 'bad'; text = 'Hors ligne, reconnexion…'; }
@@ -933,7 +1121,7 @@ function renderInvite() {
     : 'Envoie-lui ce lien. Vous serez dans la même salle, sans rien installer.';
 }
 
-function render() { renderPill(); renderNow(); renderCall(); renderInvite(); renderShare(); }
+function render() { renderPill(); renderNow(); renderCall(); renderInvite(); renderShare(); renderSource(); }
 
 /* ================= Boutons ================= */
 
@@ -950,6 +1138,9 @@ $('btnHang').addEventListener('click', hangUp);
 $('btnMute').addEventListener('click', toggleMute);
 $('btnShareScreen').addEventListener('click', () => (shareStream ? stopShare() : startShare()));
 $('btnViewShare').addEventListener('click', () => toggleShareView(!shareHidden));
+$('btnSrcMode').addEventListener('click', () => setSourceMode(true));
+$('btnSrcQuit').addEventListener('click', () => setSourceMode(false));
+$('btnSrcShare').addEventListener('click', () => (shareStream ? stopShare() : startShare()));
 $('btnHideShare').addEventListener('click', () => toggleShareView(true));
 $('btnFull').addEventListener('click', () => {
   const v = shareVideo;
@@ -986,6 +1177,7 @@ $('name').addEventListener('input', () => {
 
 /* ================= Démarrage ================= */
 
+if (isSource) document.body.classList.add('src');
 $('link').textContent = roomUrl;
 $('roomCode').textContent = code;
 $('name').value = myName;
@@ -994,7 +1186,7 @@ render();
 if (location.protocol === 'file:') {
   showBanner('err', "Ouvre cette page depuis son adresse en ligne (https://…), pas comme fichier : YouTube et l'appel ne marchent pas en fichier local.");
 } else {
-  loadScript('https://www.youtube.com/iframe_api')
+  if (!isSource) loadScript('https://www.youtube.com/iframe_api')
     .catch(() => showBanner('err', 'Impossible de charger le lecteur YouTube. Vérifie ta connexion puis recharge la page.'));
   (window.Peer ? Promise.resolve() : loadScript(PEERJS_URLS[0]).catch(() => loadScript(PEERJS_URLS[1])))
     .then(() => { if (!window.Peer) throw new Error('PeerJS'); join(); })
