@@ -55,10 +55,15 @@ main{max-width:980px;margin:0 auto;padding:0 16px 28px}
 .empty svg{width:min(46%,230px);height:auto}
 .empty p{margin:0;max-width:32ch;color:#e9dcd4;font-size:15px}
 .empty b{color:#fff}
-.toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#000c;color:#fff;font-size:14px;padding:6px 12px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.shareView{position:absolute;inset:0;background:#000;z-index:2}
+.shareView video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.shareBar{position:absolute;left:8px;right:8px;top:8px;display:flex;gap:8px;align-items:center}
+.shareBar span{margin-right:auto;background:#000b;color:#fff;font-size:13px;padding:5px 10px;border-radius:999px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{min-height:36px;padding:0 12px;font-size:13px;background:#000b;color:#fff;box-shadow:inset 0 0 0 1px #ffffff40}
+.toast{z-index:3;position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#000c;color:#fff;font-size:14px;padding:6px 12px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
 .toast.on{opacity:1}
 .banner{margin:10px 16px 0;padding:12px 14px;border-radius:12px;font-size:15px;background:#3a1f19;color:#ffd9cd;border:1px solid #6b3024}
-.banner.tap,.banner.audio{background:#173129;color:#d4f6ec;border-color:#2c5d50;cursor:pointer}
+.banner.tap,.banner.audio,.banner.share{background:#173129;color:#d4f6ec;border-color:#2c5d50;cursor:pointer}
 .now{margin:10px 16px 0;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .now b{color:var(--ink);font-weight:650}
 @media (min-width:700px){.stage{margin:0}.screen{border-radius:var(--r)}.banner,.now{margin-left:0;margin-right:0}}
@@ -69,6 +74,14 @@ main{max-width:980px;margin:0 auto;padding:0 16px 28px}
     <div id="empty" class="empty">
       <svg viewBox="0 0 240 130" aria-hidden="true"><rect x="30" y="14" width="180" height="66" rx="20" fill="#ff5c39"/><rect x="6" y="48" width="48" height="60" rx="18" fill="#e04a2b"/><rect x="186" y="48" width="48" height="60" rx="18" fill="#e04a2b"/><rect x="48" y="66" width="70" height="32" rx="11" fill="#ff8a6b"/><rect x="122" y="66" width="70" height="32" rx="11" fill="#ff8a6b"/><rect x="38" y="94" width="164" height="16" rx="6" fill="#c7401f"/><rect x="30" y="108" width="10" height="16" rx="3" fill="#7a2a16"/><rect x="200" y="108" width="10" height="16" rx="3" fill="#7a2a16"/></svg>
       <p><b>Colle un lien YouTube</b> juste en dessous : la vidéo démarre chez vous deux en même temps.</p>
+    </div>
+    <div id="shareView" class="shareView" hidden>
+      <video id="shareVideo" playsinline autoplay></video>
+      <div class="shareBar">
+        <span id="shareLabel">Écran de ton copain</span>
+        <button id="btnFull" class="mini" type="button">Plein écran</button>
+        <button id="btnHideShare" class="mini" type="button">Masquer</button>
+      </div>
     </div>
     <div id="toast" class="toast" aria-live="polite"></div>
   </div>
@@ -105,7 +118,7 @@ main{max-width:980px;margin:0 auto;padding:0 16px 28px}
 <div class="cards">
   <section id="callCard" class="card call" aria-label="Appel vocal">
     <div class="h"><span id="callDot" class="dot" hidden></span><span id="callTitle">Appel vocal</span></div>
-    <p id="callSub" class="sub">Tu pourras appeler dès que ton pote sera connecté.</p>
+    <p id="callSub" class="sub">Tu pourras appeler dès que ton copain sera connecté.</p>
     <div class="btns">
       <button id="btnCall" class="hot" type="button">
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>
@@ -120,16 +133,28 @@ main{max-width:980px;margin:0 auto;padding:0 16px 28px}
   </section>
 
   <section id="invite" class="card" aria-label="Invitation">
-    <div id="inviteTitle" class="h">Invite ton pote</div>
+    <div id="inviteTitle" class="h">Invite ton copain</div>
     <p id="inviteSub" class="sub">Envoie-lui ce lien. Vous serez dans la même salle, sans rien installer.</p>
     <div id="link" class="link"></div>
     <div class="btns">
       <button id="btnCopy" class="soft" type="button">Copier le lien</button>
       <button id="btnShare" class="soft" type="button" hidden>Partager…</button>
     </div>
-    <label class="name">Ton prénom (visible par ton pote)
+    <label class="name">Ton prénom (visible par ton copain)
       <input id="name" maxlength="24" placeholder="Ex. Sam" autocomplete="given-name">
     </label>
+  </section>
+
+  <section id="shareCard" class="card" aria-label="Partage d'écran">
+    <div class="h"><span id="shareDot" class="dot" hidden></span><span id="shareTitle">Partage d'écran</span></div>
+    <p id="shareSub" class="sub"></p>
+    <div class="btns">
+      <button id="btnShareScreen" class="soft" type="button" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6H4zm8 1.5 3.5 3.5H13v3h-2v-3H8.5L12 7.5z"/></svg>
+        <span id="btnShareScreenText">Partager mon écran</span>
+      </button>
+      <button id="btnViewShare" class="soft" type="button" hidden>Voir son écran</button>
+    </div>
   </section>
 </div>
 
@@ -266,7 +291,7 @@ function scheduleJoin(ms) { clearTimeout(joinTimer); joinTimer = setTimeout(join
 
 function startPeer(asHost) {
   clearTimeout(joinTimer); clearTimeout(connectTimer);
-  if (conn) { const c = conn; conn = null; partnerInCall = false; closeMedia(); try { c.close(); } catch (e) {} }
+  if (conn) { const c = conn; conn = null; partnerInCall = false; closeMedia(); dropShares(); try { c.close(); } catch (e) {} }
   if (peer) { const old = peer; peer = null; try { old.destroy(); } catch (e) {} }
   const opts = { config: { iceServers: ICE_SERVERS }, debug: 0 };
   let p;
@@ -347,7 +372,7 @@ function adoptConn(c) {
   c.on('data', (m) => { if (c === conn) onMsg(m); });
   c.on('close', () => onConnClose(c));
   c.on('error', () => onConnClose(c));
-  send({ t: 'hello', name: myName, call: inCall });
+  send({ t: 'hello', name: myName, call: inCall, screen: !!shareStream });
   if (role === 'host') send({ t: 'state', s: S });
   else pingBurst();
   render();
@@ -356,7 +381,7 @@ function adoptConn(c) {
 function onConnClose(c) {
   if (!c || c !== conn) return;
   conn = null; partnerInCall = false;
-  closeMedia();
+  closeMedia(); dropShares();
   render();
   if (role === 'guest') scheduleJoin(1500);
 }
@@ -366,8 +391,13 @@ function onMsg(m) {
   lastSeen = Date.now();
   switch (m.t) {
     case 'hello':
-      partnerName = cleanName(m.name); partnerInCall = !!m.call;
-      maybeHostCalls(); render(); break;
+      partnerName = cleanName(m.name); partnerInCall = !!m.call; partnerSharing = !!m.screen;
+      maybeHostCalls(); sendScreen(); render(); break;
+    case 'screen':
+      partnerSharing = !!m.on;
+      if (!partnerSharing) closeShareIn();
+      toast((partnerName || 'Ton copain') + (m.on ? ' partage son écran' : ' a arrêté le partage'));
+      renderShare(); break;
     case 'name':
       partnerName = cleanName(m.name); render(); break;
     case 'state': {
@@ -390,7 +420,7 @@ function onMsg(m) {
       renderCall(); break;
     case 'full':
       roomFull = true; render();
-      showBanner('err', 'Cette salle a déjà deux personnes. Demande un nouveau lien à ton pote.');
+      showBanner('err', 'Cette salle a déjà deux personnes. Demande un nouveau lien à ton copain.');
       try { conn.close(); } catch (e) {}
       break;
   }
@@ -445,7 +475,7 @@ function propose(patch, applyLocal) {
 
 function announce(prev, s) {
   if (!s.id || s.id === myId) return;
-  const who = s.by || 'Ton pote';
+  const who = s.by || 'Ton copain';
   let msg = '';
   if (s.v !== prev.v) msg = s.v ? who + ' a lancé une vidéo' : '';
   else if (s.p !== prev.p) msg = s.p ? who + ' a relancé la lecture' : who + ' a mis en pause';
@@ -541,6 +571,7 @@ function onYtError(e) {
 // Toutes les 0,5 s : repère les avances/retours faits à la main et corrige les petits décalages.
 setInterval(() => {
   if (!ytReady || !player || !S.v || curVid !== S.v) return;
+  renderNow();
   const t = Date.now();
   let st, ct;
   try { st = player.getPlayerState(); ct = player.getCurrentTime() || 0; } catch (e) { return; }
@@ -638,11 +669,12 @@ function maybeHostCalls() {
   if (role !== 'host' || !inCall || !partnerInCall || media || !conn || !conn.open || !localStream || !peer) return;
   if (callFails > 3) return;
   let mc = null;
-  try { mc = peer.call(conn.peer, localStream); } catch (e) {}
+  try { mc = peer.call(conn.peer, localStream, { metadata: { kind: 'voice' } }); } catch (e) {}
   if (mc) wireMedia(mc);
   renderCall();
 }
 function onIncomingCall(mc) {
+  if (mc.metadata && mc.metadata.kind === 'screen') { onScreenCall(mc); return; }
   if (!inCall || !localStream || !conn || mc.peer !== conn.peer) { try { mc.close(); } catch (e) {} return; }
   mc.answer(localStream);
   wireMedia(mc);
@@ -656,7 +688,7 @@ function wireMedia(mc) {
     if (media !== mc) return;
     gotStream = true; callFails = 0;
     if (remoteAudio.srcObject !== rs) remoteAudio.srcObject = rs;
-    remoteAudio.play().then(() => hideBanner('audio')).catch(() => showBanner('audio', 'Touche ici pour entendre ton pote.'));
+    remoteAudio.play().then(() => hideBanner('audio')).catch(() => showBanner('audio', 'Touche ici pour entendre ton copain.'));
     if (!callStart) callStart = Date.now();
     renderCall();
   });
@@ -693,6 +725,123 @@ function toggleMute() {
   renderCall();
 }
 
+/* ================= Partage d'écran (depuis un ordinateur) ================= */
+
+const shareVideo = $('shareVideo');
+const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+  || !!(navigator.userAgentData && navigator.userAgentData.mobile)
+  || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPad
+const canShare = !isMobile && window.isSecureContext && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+let shareStream = null, shareOut = null;                    // ce que JE partage
+let shareIn = null, partnerSharing = false, shareHidden = false; // ce que mon copain partage
+
+async function startShare() {
+  if (shareStream || !canShare) return;
+  let s;
+  try {
+    s = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: 30 } }, audio: true,
+      selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'include',
+    });
+  } catch (e) {
+    if (!e || e.name !== 'NotAllowedError') showBanner('err', "Impossible de partager l'écran avec ce navigateur. Essaie Chrome ou Edge sur ordinateur.");
+    return; // NotAllowedError : tu as simplement annulé
+  }
+  shareStream = s;
+  s.getVideoTracks().forEach((tr) => {
+    try { tr.contentHint = 'motion'; } catch (e) {}   // privilégie la fluidité (vidéos)
+    tr.addEventListener('ended', stopShare);          // bouton « Arrêter le partage » du navigateur
+  });
+  if (S.v && S.p) propose({ p: false, pos: expectedPos() }, true); // met la vidéo YouTube en pause
+  send({ t: 'screen', on: true });
+  sendScreen();
+  renderShare();
+}
+function sendScreen() {
+  if (!shareStream || shareOut || !conn || !conn.open || !peer) return;
+  let mc = null;
+  try { mc = peer.call(conn.peer, shareStream, { metadata: { kind: 'screen' } }); } catch (e) {}
+  if (!mc) return;
+  shareOut = mc;
+  const end = () => { if (shareOut === mc) { shareOut = null; renderShare(); } };
+  mc.on('close', end); mc.on('error', end);
+  renderShare();
+}
+function stopShare() {
+  const s = shareStream; shareStream = null;
+  if (s) s.getTracks().forEach((tr) => { tr.removeEventListener('ended', stopShare); tr.stop(); });
+  const mc = shareOut; shareOut = null;
+  if (mc) { try { mc.close(); } catch (e) {} }
+  send({ t: 'screen', on: false });
+  renderShare();
+}
+function onScreenCall(mc) {
+  if (!conn || mc.peer !== conn.peer) { try { mc.close(); } catch (e) {} return; }
+  if (shareIn && shareIn !== mc) { const old = shareIn; shareIn = null; try { old.close(); } catch (e) {} }
+  shareIn = mc; partnerSharing = true; shareHidden = false;
+  mc.answer(); // on regarde seulement : rien n'est envoyé dans ce sens
+  mc.on('stream', (rs) => {
+    if (shareIn !== mc) return;
+    if (shareVideo.srcObject !== rs) shareVideo.srcObject = rs;
+    renderShare();
+    playShare();
+  });
+  const end = () => { if (shareIn !== mc) return; shareIn = null; shareVideo.srcObject = null; hideBanner('share'); renderShare(); };
+  mc.on('close', end); mc.on('error', end);
+  renderShare();
+}
+function playShare() {
+  shareVideo.muted = false;
+  shareVideo.play().then(() => hideBanner('share')).catch(() => {
+    // le téléphone refuse le son sans appui : on lance l'image muette et on propose d'activer le son
+    shareVideo.muted = true;
+    shareVideo.play().catch(() => {});
+    showBanner('share', 'Touche ici pour entendre le son du partage.');
+  });
+}
+function closeShareIn() {
+  const mc = shareIn; shareIn = null; partnerSharing = false;
+  shareVideo.srcObject = null; hideBanner('share');
+  if (mc) { try { mc.close(); } catch (e) {} }
+}
+// La connexion avec le copain est perdue : on coupe les flux (le partage repartira à la reconnexion).
+function dropShares() {
+  closeShareIn();
+  const mc = shareOut; shareOut = null;
+  if (mc) { try { mc.close(); } catch (e) {} }
+}
+function renderShare() {
+  const who = partnerName || 'ton copain', Who = partnerName || 'Ton copain';
+  const connected = !!(conn && conn.open);
+  const receiving = !!(shareIn && shareVideo.srcObject);
+  $('shareView').hidden = !(receiving && !shareHidden);
+  $('shareLabel').textContent = 'Écran de ' + who;
+  const btn = $('btnShareScreen'), view = $('btnViewShare');
+  btn.hidden = !canShare; view.hidden = true;
+  $('btnShareScreenText').textContent = shareStream ? 'Arrêter le partage' : 'Partager mon écran';
+  let title = "Partage d'écran", sub, live = false;
+  if (shareStream) {
+    title = 'Tu partages ton écran'; live = true;
+    sub = !connected ? 'Ton copain le verra dès qu’il sera connecté.'
+      : shareOut ? Who + ' voit ce que tu partages. Netflix, Prime et Disney+ apparaissent en noir.'
+      : 'Connexion du partage…';
+  } else if (receiving || partnerSharing) {
+    title = Who + ' partage son écran'; live = true;
+    sub = !receiving ? 'Connexion du partage…' : shareHidden ? 'Le partage est masqué.' : 'Son écran s’affiche à la place de la vidéo.';
+    if (receiving) { view.hidden = false; view.textContent = shareHidden ? 'Voir son écran' : 'Masquer son écran'; }
+  } else if (canShare) {
+    sub = 'Montre un onglet, une fenêtre ou tout ton écran à ' + who + '. Choisis un onglet Chrome pour partager aussi le son.';
+  } else {
+    sub = 'Possible depuis un ordinateur (Chrome ou Edge). ' + Who + ' peut regarder depuis son téléphone.';
+  }
+  $('shareTitle').textContent = title; $('shareSub').textContent = sub; $('shareDot').hidden = !live;
+}
+function toggleShareView(hidden) {
+  shareHidden = hidden;
+  if (hidden) shareVideo.pause(); else playShare();
+  renderShare();
+}
+
 /* ================= Affichage ================= */
 
 let bannerKind = null;
@@ -706,6 +855,7 @@ function hideBanner(kind) {
 }
 $('banner').addEventListener('click', () => {
   if (bannerKind === 'audio') remoteAudio.play().then(() => hideBanner('audio')).catch(() => {});
+  else if (bannerKind === 'share') { shareVideo.muted = false; shareVideo.play().then(() => hideBanner('share')).catch(() => {}); }
   else if (bannerKind === 'err') hideBanner('err');
 });
 
@@ -721,9 +871,9 @@ function renderPill() {
   let cls = '', text;
   if (location.protocol === 'file:') { cls = 'bad'; text = 'Ouvre la page en ligne'; }
   else if (roomFull) { cls = 'bad'; text = 'Salle pleine'; }
-  else if (conn && conn.open) { cls = 'ok'; text = 'Avec ' + (partnerName || 'ton pote'); }
+  else if (conn && conn.open) { cls = 'ok'; text = 'Avec ' + (partnerName || 'ton copain'); }
   else if (netBad) { cls = 'bad'; text = 'Hors ligne, reconnexion…'; }
-  else if (peer && peer.open && role === 'host') text = 'En attente de ton pote';
+  else if (peer && peer.open && role === 'host') text = 'En attente de ton copain';
   else text = 'Connexion…';
   pill.className = 'pill ' + cls; txt.textContent = text;
 }
@@ -734,15 +884,17 @@ function renderNow() {
   if (!S.v) { el.hidden = true; return; }
   let title = '';
   try { title = (player && player.getVideoData && player.getVideoData().title) || ''; } catch (e) {}
-  el.textContent = '';
+  const by = S.li ? ' · lancée par ' + (S.li === myId ? 'toi' : S.lb || 'ton copain') : '';
+  const key = title + '|' + by;
+  if (el.dataset.key === key && !el.hidden) return;   // rien n'a changé
+  el.dataset.key = key; el.textContent = '';
   const b = document.createElement('b'); b.textContent = title || 'Vidéo YouTube';
-  el.append(b);
-  if (S.li) el.append(' · lancée par ' + (S.li === myId ? 'toi' : S.lb || 'ton pote'));
+  el.append(b, by);
   el.hidden = false;
 }
 
 function renderCall() {
-  const who = partnerName || 'ton pote';
+  const who = partnerName || 'ton copain';
   const connected = !!(conn && conn.open);
   const live = !!(media && remoteAudio.srcObject);
   let title, sub;
@@ -750,12 +902,12 @@ function renderCall() {
   $('callDot').hidden = !(live || (!inCall && partnerInCall));
   if (!inCall) {
     if (partnerInCall && connected) {
-      title = (partnerName || 'Ton pote') + ' est en appel';
+      title = (partnerName || 'Ton copain') + ' est en appel';
       sub = "Rejoins l'appel pour discuter pendant la vidéo.";
       $('btnCallText').textContent = "Rejoindre l'appel";
     } else {
       title = 'Appel vocal';
-      sub = connected ? 'Lance l’appel : ' + who + ' pourra te rejoindre d’un geste.' : 'Tu pourras appeler dès que ton pote sera connecté.';
+      sub = connected ? 'Lance l’appel : ' + who + ' pourra te rejoindre d’un geste.' : 'Tu pourras appeler dès que ton copain sera connecté.';
       $('btnCallText').textContent = "Démarrer l'appel";
     }
   } else if (live) {
@@ -765,7 +917,7 @@ function renderCall() {
     title = "Connexion de l'appel…"; sub = 'Ça prend quelques secondes.';
   } else {
     title = 'Tu es en appel';
-    sub = connected ? 'En attente que ' + who + ' rejoigne l’appel…' : 'En attente de ton pote…';
+    sub = connected ? 'En attente que ' + who + ' rejoigne l’appel…' : 'En attente de ton copain…';
   }
   $('callTitle').textContent = title; $('callSub').textContent = sub;
   $('btnMuteText').textContent = muted ? 'Réactiver le micro' : 'Couper le micro';
@@ -775,13 +927,13 @@ setInterval(() => { if (callStart) renderCall(); }, 1000);
 
 function renderInvite() {
   const connected = !!(conn && conn.open);
-  $('inviteTitle').textContent = connected ? 'Lien de la salle' : 'Invite ton pote';
+  $('inviteTitle').textContent = connected ? 'Lien de la salle' : 'Invite ton copain';
   $('inviteSub').textContent = connected
-    ? 'Tu es connecté avec ' + (partnerName || 'ton pote') + '. Garde ce lien pour vous retrouver.'
+    ? 'Tu es connecté avec ' + (partnerName || 'ton copain') + '. Garde ce lien pour vous retrouver.'
     : 'Envoie-lui ce lien. Vous serez dans la même salle, sans rien installer.';
 }
 
-function render() { renderPill(); renderNow(); renderCall(); renderInvite(); }
+function render() { renderPill(); renderNow(); renderCall(); renderInvite(); renderShare(); }
 
 /* ================= Boutons ================= */
 
@@ -796,6 +948,14 @@ $('urlForm').addEventListener('submit', (e) => {
 $('btnCall').addEventListener('click', startCall);
 $('btnHang').addEventListener('click', hangUp);
 $('btnMute').addEventListener('click', toggleMute);
+$('btnShareScreen').addEventListener('click', () => (shareStream ? stopShare() : startShare()));
+$('btnViewShare').addEventListener('click', () => toggleShareView(!shareHidden));
+$('btnHideShare').addEventListener('click', () => toggleShareView(true));
+$('btnFull').addEventListener('click', () => {
+  const v = shareVideo;
+  if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
+  else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iPhone
+});
 
 function flash(btn, text) {
   const old = btn.dataset.label || btn.textContent;
