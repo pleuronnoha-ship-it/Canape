@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#141116">
+<meta name="description" content="Regarder YouTube à deux, en même temps, avec un appel vocal intégré.">
+<title>Canapé · regarder ensemble</title>
+<style>
+:root{--bg:#141116;--ink:#f4ede6;--mute:#a99d96;--card:#201a21;--line:#352c35;--hot:#ff5c39;--hot2:#ff8a6b;--live:#46c9a8;--plum:#2b1826;--r:16px;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:999px;min-height:46px;padding:0 18px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot2);outline-offset:2px}
+.hot{background:var(--hot);color:#1d0c06}
+.soft{background:#2e262f;color:var(--ink)}
+.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+input{font-size:16px;background:#0e0b0f;border:1px solid var(--line);border-radius:12px;min-height:48px;padding:0 14px;width:100%}
+input::placeholder{color:#7d7179}
+svg{display:block;flex:none}
+[hidden]{display:none!important}
+main{max-width:980px;margin:0 auto;padding:0 16px 28px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{max-width:980px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800;letter-spacing:-.01em}
+.pill{display:flex;align-items:center;gap:8px;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--mute);overflow:hidden}
+.pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill i{width:9px;height:9px;border-radius:50%;background:#e3b04b;flex:none}
+.pill.ok{color:var(--ink)}.pill.ok i{background:var(--live);box-shadow:0 0 0 4px #46c9a826}
+.pill.bad i{background:var(--hot)}
+</style>
+<header class="top">
+  <div class="brand">
+    <svg width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><rect x="4" y="1" width="22" height="10" rx="4" fill="#ff5c39"/><rect x="0" y="6" width="7" height="11" rx="3" fill="#e04a2b"/><rect x="23" y="6" width="7" height="11" rx="3" fill="#e04a2b"/><rect x="6" y="10" width="18" height="6" rx="2" fill="#ff8a6b"/><rect x="5" y="16" width="2" height="4" fill="#7a2a16"/><rect x="23" y="16" width="2" height="4" fill="#7a2a16"/></svg>
+    Canapé
+  </div>
+  <div id="pill" class="pill" role="status" aria-live="polite"><i></i><span id="pillText">Connexion…</span></div>
+</header>
+
+<main>
+<style>
+.stage{margin:0 -16px}
+.screen{position:relative;aspect-ratio:16/9;background:#000;overflow:hidden}
+.screen iframe,#player{position:absolute;inset:0;width:100%;height:100%;border:0}
+.empty{position:absolute;inset:0;background:var(--plum);display:grid;place-items:center;align-content:center;gap:14px;padding:20px;text-align:center}
+.empty svg{width:min(46%,230px);height:auto}
+.empty p{margin:0;max-width:32ch;color:#e9dcd4;font-size:15px}
+.empty b{color:#fff}
+.toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#000c;color:#fff;font-size:14px;padding:6px 12px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1}
+.banner{margin:10px 16px 0;padding:12px 14px;border-radius:12px;font-size:15px;background:#3a1f19;color:#ffd9cd;border:1px solid #6b3024}
+.banner.tap,.banner.audio{background:#173129;color:#d4f6ec;border-color:#2c5d50;cursor:pointer}
+.now{margin:10px 16px 0;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.now b{color:var(--ink);font-weight:650}
+@media (min-width:700px){.stage{margin:0}.screen{border-radius:var(--r)}.banner,.now{margin-left:0;margin-right:0}}
+</style>
+<section class="stage" aria-label="Vidéo">
+  <div class="screen">
+    <div id="player"></div>
+    <div id="empty" class="empty">
+      <svg viewBox="0 0 240 130" aria-hidden="true"><rect x="30" y="14" width="180" height="66" rx="20" fill="#ff5c39"/><rect x="6" y="48" width="48" height="60" rx="18" fill="#e04a2b"/><rect x="186" y="48" width="48" height="60" rx="18" fill="#e04a2b"/><rect x="48" y="66" width="70" height="32" rx="11" fill="#ff8a6b"/><rect x="122" y="66" width="70" height="32" rx="11" fill="#ff8a6b"/><rect x="38" y="94" width="164" height="16" rx="6" fill="#c7401f"/><rect x="30" y="108" width="10" height="16" rx="3" fill="#7a2a16"/><rect x="200" y="108" width="10" height="16" rx="3" fill="#7a2a16"/></svg>
+      <p><b>Colle un lien YouTube</b> juste en dessous : la vidéo démarre chez vous deux en même temps.</p>
+    </div>
+    <div id="toast" class="toast" aria-live="polite"></div>
+  </div>
+  <div id="banner" class="banner" role="alert" hidden></div>
+  <p id="now" class="now" hidden></p>
+</section>
+
+<style>
+.go{display:flex;gap:10px;margin-top:14px}
+.go button{flex:none}
+.err{color:#ff9d86;font-size:14px;margin:6px 0 0}
+</style>
+<form id="urlForm" class="go" novalidate>
+  <input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Lien YouTube à regarder" aria-label="Lien YouTube">
+  <button class="hot" type="submit">Lancer</button>
+</form>
+<p id="urlErr" class="err" hidden></p>
+
+<style>
+.cards{display:grid;gap:14px;margin-top:16px;align-items:start}
+@media (min-width:800px){.cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.h{font-size:18px;font-weight:750;line-height:1.25}
+.sub{color:var(--mute);font-size:15px;margin:4px 0 0}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.btns button{flex:1 1 auto}
+.call .h{display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--live);box-shadow:0 0 0 0 #46c9a880;animation:pulse 1.6s infinite;flex:none}
+@keyframes pulse{70%{box-shadow:0 0 0 9px #46c9a800}100%{box-shadow:0 0 0 0 #46c9a800}}
+.link{margin-top:12px;background:#0e0b0f;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.name{display:block;margin-top:14px;font-size:14px;color:var(--mute)}
+.name input{margin-top:6px}
+</style>
+<div class="cards">
+  <section id="callCard" class="card call" aria-label="Appel vocal">
+    <div class="h"><span id="callDot" class="dot" hidden></span><span id="callTitle">Appel vocal</span></div>
+    <p id="callSub" class="sub">Tu pourras appeler dès que ton pote sera connecté.</p>
+    <div class="btns">
+      <button id="btnCall" class="hot" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>
+        <span id="btnCallText">Démarrer l'appel</span>
+      </button>
+      <button id="btnMute" class="soft" type="button" aria-pressed="false" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>
+        <span id="btnMuteText">Couper le micro</span>
+      </button>
+      <button id="btnHang" class="ghost" type="button" hidden>Raccrocher</button>
+    </div>
+  </section>
+
+  <section id="invite" class="card" aria-label="Invitation">
+    <div id="inviteTitle" class="h">Invite ton pote</div>
+    <p id="inviteSub" class="sub">Envoie-lui ce lien. Vous serez dans la même salle, sans rien installer.</p>
+    <div id="link" class="link"></div>
+    <div class="btns">
+      <button id="btnCopy" class="soft" type="button">Copier le lien</button>
+      <button id="btnShare" class="soft" type="button" hidden>Partager…</button>
+    </div>
+    <label class="name">Ton prénom (visible par ton pote)
+      <input id="name" maxlength="24" placeholder="Ex. Sam" autocomplete="given-name">
+    </label>
+  </section>
+</div>
+
+<style>
+.tips{margin-top:18px;color:var(--mute);font-size:14px}
+.tips p{margin:0 0 8px;max-width:70ch}
+.tips b{color:var(--ink);font-weight:650}
+</style>
+<section class="tips" aria-label="Conseils">
+  <p><b>Mets des écouteurs :</b> pas d'écho, et le son de la vidéo reste fort pendant l'appel.</p>
+  <p><b>Netflix, Prime Video et compagnie</b> ne peuvent pas être lus ici (vidéos protégées). Pour eux : chacun son appli et « 3, 2, 1, play » pendant l'appel.</p>
+  <p>Salle <b id="roomCode"></b></p>
+</section>
+</main>
+
+<audio id="remoteAudio" autoplay playsinline></audio>
+
+<script>
+(() => {
+'use strict';
+
+/* ================= Réglages ================= */
+
+// Préfixe des salles sur le service de connexion PeerJS (gratuit, partagé).
+const PREFIX = 'canape-salle-';
+
+// Bibliothèque PeerJS : met en relation les deux téléphones (un second lien sert de secours).
+const PEERJS_URLS = [
+  'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js',
+  'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js',
+];
+
+// Serveurs qui aident l'appel à passer à travers les box et la 4G.
+// Le relais TURN de PeerJS est gratuit mais partagé. Si l'appel n'arrive pas à se connecter,
+// ajoute à la fin de cette liste les relais fournis par Metered (compte gratuit, 20 Go/mois).
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+];
+
+/* ================= Outils ================= */
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+const cleanName = (n) => (typeof n === 'string' ? n.replace(/\s+/g, ' ').trim().slice(0, 24) : '');
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.async = true;
+    s.onload = resolve;
+    s.onerror = () => { s.remove(); reject(new Error(src)); };
+    document.head.appendChild(s);
+  });
+}
+function fmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+}
+
+/* ================= Salle ================= */
+
+const ALPH = 'abcdefghjkmnpqrstuvwxyz23456789';
+function newCode() {
+  let s = '';
+  for (const x of crypto.getRandomValues(new Uint8Array(6))) s += ALPH[x % ALPH.length];
+  return s;
+}
+let code = (location.hash.slice(1).toLowerCase().match(/^[a-z0-9]{4,16}$/) || [])[0];
+if (!code) {
+  code = newCode();
+  try { history.replaceState(null, '', '#' + code); } catch (e) { location.hash = code; }
+}
+addEventListener('hashchange', () => location.reload());
+const roomUrl = location.href.split('#')[0] + '#' + code;
+
+// Identifiant de cet onglet (pour savoir qui a fait quoi).
+let myId = '';
+try { myId = sessionStorage.getItem('canape-id') || ''; } catch (e) {}
+if (!myId) { myId = newCode() + newCode(); try { sessionStorage.setItem('canape-id', myId); } catch (e) {} }
+let myName = cleanName(store.get('canape-name') || '');
+const meLabel = () => myName || 'Invité';
+
+/* ================= État partagé de la vidéo =================
+   v : id YouTube, p : en lecture ?, pos : position (s) à l'instant at,
+   at : horloge de l'hôte (ms), r : vitesse, seq : numéro de version,
+   id/by : qui a fait la dernière action, li/lb : qui a lancé la vidéo. */
+
+let S = { v: null, p: false, pos: 0, at: 0, r: 1, seq: 0, id: '', by: '', li: '', lb: '' };
+let role = null;          // 'host' (garde la version de référence) ou 'guest'
+let offset = 0;           // horloge de l'hôte moins la mienne (côté invité)
+let offsetSamples = [];
+const hostNow = () => Date.now() + (role === 'guest' ? offset : 0);
+function expectedPos(s = S) {
+  if (!s.v) return 0;
+  return Math.max(0, s.pos + (s.p ? ((hostNow() - s.at) / 1000) * (s.r || 1) : 0));
+}
+function cleanState(s) {
+  if (!s || typeof s !== 'object') return null;
+  const num = (x, d) => (typeof x === 'number' && isFinite(x) ? x : d);
+  const v = typeof s.v === 'string' && /^[\w-]{11}$/.test(s.v) ? s.v : null;
+  return {
+    v, p: !!s.p && !!v,
+    pos: Math.max(0, num(s.pos, 0)),
+    at: num(s.at, hostNow()),
+    r: Math.min(2, Math.max(0.25, num(s.r, 1))),
+    seq: Math.max(0, Math.floor(num(s.seq, 0))),
+    id: typeof s.id === 'string' ? s.id.slice(0, 32) : '',
+    li: typeof s.li === 'string' ? s.li.slice(0, 32) : '',
+    by: cleanName(s.by), lb: cleanName(s.lb),
+  };
+}
+
+/* ================= Connexion entre les deux téléphones ================= */
+
+let peer = null, conn = null, partnerName = '', partnerInCall = false, synced = false;
+let lastSeen = 0, joinTimer = null, connectTimer = null, roomFull = false, failCount = 0, netBad = false;
+
+function send(msg) {
+  if (conn && conn.open) { try { conn.send(msg); } catch (e) {} }
+}
+
+// Le premier qui ouvre le lien prend le nom de la salle et devient l'hôte ; l'autre s'y connecte.
+function join() {
+  clearTimeout(joinTimer);
+  if (roomFull) return;
+  startPeer(true);
+}
+function scheduleJoin(ms) { clearTimeout(joinTimer); joinTimer = setTimeout(join, ms); }
+
+function startPeer(asHost) {
+  clearTimeout(joinTimer); clearTimeout(connectTimer);
+  if (conn) { const c = conn; conn = null; partnerInCall = false; closeMedia(); try { c.close(); } catch (e) {} }
+  if (peer) { const old = peer; peer = null; try { old.destroy(); } catch (e) {} }
+  const opts = { config: { iceServers: ICE_SERVERS }, debug: 0 };
+  let p;
+  try { p = asHost ? new Peer(PREFIX + code, opts) : new Peer(opts); }
+  catch (e) { netBad = true; render(); scheduleJoin(4000); return; }
+  peer = p;
+  p.on('open', () => {
+    if (p !== peer) return;
+    netBad = false; failCount = 0;
+    if (asHost) becomeHost();
+    else {
+      if (role === 'host') { offset = 0; offsetSamples = []; }
+      role = 'guest';
+      connectToHost();
+    }
+    render();
+  });
+  p.on('connection', (c) => { if (p === peer) onIncoming(c); });
+  p.on('call', (mc) => { if (p === peer) onIncomingCall(mc); });
+  p.on('disconnected', () => {
+    setTimeout(() => {
+      if (p === peer && p.disconnected && !p.destroyed) { try { p.reconnect(); } catch (e) {} }
+    }, 1500);
+  });
+  p.on('error', (err) => { if (p === peer) onPeerError(err, asHost); });
+}
+
+function becomeHost() {
+  if (role === 'guest') S = { ...S, pos: expectedPos(S), at: Date.now() }; // passe sur mon horloge
+  role = 'host'; offset = 0; offsetSamples = []; synced = true;
+}
+
+function onPeerError(err, asHost) {
+  const t = err && err.type;
+  if (t === 'unavailable-id' && asHost) { startPeer(false); return; }   // la salle a déjà un hôte
+  if (t === 'peer-unavailable') { if (!asHost) scheduleJoin(1200); return; } // l'hôte est parti
+  if (t === 'webrtc' || t === 'negotiation-failed') return;
+  if (t === 'browser-incompatible') {
+    netBad = true; render();
+    showBanner('err', 'Ce navigateur ne gère pas les connexions directes. Essaie Safari ou Chrome à jour.');
+    return;
+  }
+  netBad = true; render();
+  scheduleJoin(Math.min(15000, 2000 * ++failCount));
+}
+
+function connectToHost() {
+  if (conn && conn.open) return;
+  let c = null;
+  try { c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' }); } catch (e) {}
+  if (!c) { scheduleJoin(2000); return; }
+  c.on('open', () => adoptConn(c));
+  clearTimeout(connectTimer);
+  connectTimer = setTimeout(() => {
+    if (!c.open) { try { c.close(); } catch (e) {} scheduleJoin(1000); }
+  }, 12000);
+}
+
+function onIncoming(c) {
+  c.on('open', () => {
+    if (conn && conn.open && conn !== c) {
+      if (Date.now() - lastSeen < 9000) {           // une 3e personne : on refuse
+        try { c.send({ t: 'full' }); } catch (e) {}
+        setTimeout(() => { try { c.close(); } catch (e) {} }, 1200);
+        return;
+      }
+      const old = conn; conn = null; try { old.close(); } catch (e) {} // ancienne connexion morte
+    }
+    adoptConn(c);
+  });
+}
+
+function adoptConn(c) {
+  clearTimeout(connectTimer);
+  if (conn && conn !== c) { const old = conn; conn = null; try { old.close(); } catch (e) {} }
+  conn = c; lastSeen = Date.now(); failCount = 0; netBad = false;
+  synced = role === 'host';
+  c.on('data', (m) => { if (c === conn) onMsg(m); });
+  c.on('close', () => onConnClose(c));
+  c.on('error', () => onConnClose(c));
+  send({ t: 'hello', name: myName, call: inCall });
+  if (role === 'host') send({ t: 'state', s: S });
+  else pingBurst();
+  render();
+}
+
+function onConnClose(c) {
+  if (!c || c !== conn) return;
+  conn = null; partnerInCall = false;
+  closeMedia();
+  render();
+  if (role === 'guest') scheduleJoin(1500);
+}
+
+function onMsg(m) {
+  if (!m || typeof m !== 'object') return;
+  lastSeen = Date.now();
+  switch (m.t) {
+    case 'hello':
+      partnerName = cleanName(m.name); partnerInCall = !!m.call;
+      maybeHostCalls(); render(); break;
+    case 'name':
+      partnerName = cleanName(m.name); render(); break;
+    case 'state': {
+      if (role !== 'guest') return;
+      const s = cleanState(m.s);
+      if (s && (!synced || s.seq > S.seq)) { const prev = S; S = s; synced = true; announce(prev, S); apply(); render(); }
+      break;
+    }
+    case 'propose': {
+      if (role !== 'host') return;
+      const s = cleanState(m.s);
+      if (s) { const prev = S; commit(s); announce(prev, S); apply(); render(); }
+      break;
+    }
+    case 'ping': send({ t: 'pong', t0: m.t0, th: Date.now() }); break;
+    case 'pong': onPong(m); break;
+    case 'call':
+      partnerInCall = !!m.on;
+      if (!partnerInCall) closeMedia(); else maybeHostCalls();
+      renderCall(); break;
+    case 'full':
+      roomFull = true; render();
+      showBanner('err', 'Cette salle a déjà deux personnes. Demande un nouveau lien à ton pote.');
+      try { conn.close(); } catch (e) {}
+      break;
+  }
+}
+
+// Mesure du décalage d'horloge entre les deux téléphones (pour démarrer pile au même moment).
+function pingBurst() { for (let i = 0; i < 4; i++) setTimeout(() => send({ t: 'ping', t0: Date.now() }), i * 300); }
+function onPong(m) {
+  if (role !== 'guest' || typeof m.t0 !== 'number' || typeof m.th !== 'number') return;
+  const t1 = Date.now(), rtt = t1 - m.t0;
+  if (rtt < 0 || rtt > 10000) return;
+  offsetSamples.push({ rtt, off: m.th + rtt / 2 - t1 });
+  if (offsetSamples.length > 12) offsetSamples.shift();
+  const best = offsetSamples.reduce((a, b) => (b.rtt < a.rtt ? b : a));
+  const big = Math.abs(best.off - offset) > 250;
+  offset = best.off;
+  if (big) apply();
+}
+setInterval(() => {
+  if (!conn || !conn.open) return;
+  if (role === 'guest') send({ t: 'ping', t0: Date.now() });
+  if (Date.now() - lastSeen > 15000) { const c = conn; try { c.close(); } catch (e) {} onConnClose(c); }
+}, 4000);
+
+// Page fermée ou rechargée : on libère tout de suite le nom de la salle.
+addEventListener('pagehide', () => { if (peer) { try { peer.destroy(); } catch (e) {} } });
+addEventListener('pageshow', (e) => { if (e.persisted && !roomFull) join(); });
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (!peer || peer.destroyed) { if (!roomFull) join(); return; }
+  if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
+  if (role === 'guest' && !(conn && conn.open)) scheduleJoin(300);
+  apply();
+});
+
+/* ================= Synchronisation ================= */
+
+// L'hôte valide chaque changement et le renvoie à l'invité avec un numéro de version.
+function commit(next) {
+  S = { v: next.v, p: next.p, pos: next.pos, at: next.at, r: next.r, id: next.id, by: next.by, li: next.li, lb: next.lb, seq: S.seq + 1 };
+  send({ t: 'state', s: S });
+}
+// Un changement fait sur CE téléphone (lecture, pause, avance, nouvelle vidéo…).
+function propose(patch, applyLocal) {
+  const next = { v: S.v, p: S.p, pos: expectedPos(), r: S.r, li: S.li, lb: S.lb, ...patch, at: hostNow(), id: myId, by: meLabel() };
+  if (role === 'host' || role === null) commit(next);
+  else { S = { ...next, seq: S.seq }; send({ t: 'propose', s: next }); }
+  if (applyLocal) apply();
+  render();
+}
+
+function announce(prev, s) {
+  if (!s.id || s.id === myId) return;
+  const who = s.by || 'Ton pote';
+  let msg = '';
+  if (s.v !== prev.v) msg = s.v ? who + ' a lancé une vidéo' : '';
+  else if (s.p !== prev.p) msg = s.p ? who + ' a relancé la lecture' : who + ' a mis en pause';
+  else if (Math.abs(expectedPos(s) - expectedPos(prev)) > 2) msg = who + ' est allé à ' + fmtTime(expectedPos(s));
+  else if (s.r !== prev.r) msg = who + ' a mis la vitesse à ×' + s.r;
+  if (msg) toast(msg);
+}
+
+/* ================= Lecteur YouTube ================= */
+
+let player = null, ytReady = false, curVid = null;
+let suppressUntil = 0, quietUntil = 0, last = null, playedSinceApply = true, stuckSince = 0, retries = 0, lastFix = 0;
+// Après une commande envoyée au lecteur : on ignore ses réactions (quiet) et ses sauts de position (suppress).
+const suppress = (ms) => {
+  const t = Date.now();
+  suppressUntil = Math.max(suppressUntil, t + ms);
+  quietUntil = Math.max(quietUntil, t + Math.min(ms, 800));
+};
+
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player('player', {
+    width: '100%', height: '100%', host: 'https://www.youtube.com',
+    playerVars: { playsinline: 1, rel: 0, fs: 1, origin: location.origin },
+    events: {
+      onReady: () => { ytReady = true; apply(); render(); },
+      onStateChange: onYtState,
+      onPlaybackRateChange: onYtRate,
+      onError: onYtError,
+    },
+  });
+};
+
+// Met le lecteur dans l'état partagé.
+function apply() {
+  if (!ytReady || !player) return;
+  if (!S.v) {
+    if (curVid) { curVid = null; try { player.stopVideo(); } catch (e) {} }
+    return;
+  }
+  const want = expectedPos();
+  stuckSince = 0;
+  if (S.v !== curVid) {
+    curVid = S.v; retries = 0; playedSinceApply = false; last = null; hideBanner('tap'); hideBanner('err');
+    suppress(3000);
+    if (S.p) player.loadVideoById({ videoId: S.v, startSeconds: want });
+    else player.cueVideoById({ videoId: S.v, startSeconds: want });
+    return;
+  }
+  // Seules les vraies commandes envoyées au lecteur ouvrent une fenêtre de silence.
+  const act = (fn) => { suppress(1500); last = null; fn(); };
+  try { if (player.getPlaybackRate() !== S.r) act(() => player.setPlaybackRate(S.r)); } catch (e) {}
+  const st = player.getPlayerState(), ct = player.getCurrentTime() || 0;
+  if (S.p) {
+    if (st !== 1) playedSinceApply = false;
+    if (Math.abs(ct - want) > 0.8) act(() => player.seekTo(want, true));
+    if (st !== 1 && st !== 3) act(() => player.playVideo());
+  } else if (st === 5 || st === -1 || st === 0) {
+    // vidéo pas encore démarrée : un seekTo la lancerait, on la recharge plutôt à la bonne position
+    if (Math.abs(ct - want) > 0.8) act(() => player.cueVideoById({ videoId: S.v, startSeconds: want }));
+  } else {
+    if (st === 1 || st === 3) act(() => player.pauseVideo());
+    if (Math.abs(ct - want) > 0.3) act(() => player.seekTo(want, true));
+  }
+}
+
+// Actions faites directement dans le lecteur YouTube de ce téléphone.
+function onYtState(e) {
+  const st = e.data;
+  if (st === 1) { playedSinceApply = true; retries = 0; stuckSince = 0; hideBanner('tap'); }
+  renderNow();
+  if (Date.now() < quietUntil || !S.v || curVid !== S.v) return;
+  const ct = player.getCurrentTime() || 0;
+  if (st === 1 && !S.p) propose({ p: true, pos: ct });
+  else if (st === 2 && S.p && playedSinceApply) propose({ p: false, pos: ct });
+  else if (st === 0 && S.p) propose({ p: false, pos: ct });
+}
+function onYtRate(e) {
+  if (Date.now() < quietUntil || !S.v) return;
+  const r = e.data;
+  if (typeof r === 'number' && r !== S.r) propose({ r, pos: player.getCurrentTime() || 0 });
+}
+function onYtError(e) {
+  const c = e.data;
+  const msg =
+    c === 101 || c === 150 ? "L'auteur de cette vidéo interdit sa lecture en dehors de YouTube. Essaie-en une autre." :
+    c === 100 ? 'Vidéo introuvable ou privée.' :
+    c === 153 ? "YouTube refuse le lecteur ici (erreur 153). Ouvre bien la page depuis son adresse https." :
+    c === 2 ? "Ce lien de vidéo n'est pas valide." :
+    'Cette vidéo ne peut pas être lue (erreur ' + c + ').';
+  showBanner('err', msg);
+}
+
+// Toutes les 0,5 s : repère les avances/retours faits à la main et corrige les petits décalages.
+setInterval(() => {
+  if (!ytReady || !player || !S.v || curVid !== S.v) return;
+  const t = Date.now();
+  let st, ct;
+  try { st = player.getPlayerState(); ct = player.getCurrentTime() || 0; } catch (e) { return; }
+
+  // 1. Doit jouer mais ne démarre pas : souvent le téléphone qui bloque le démarrage automatique.
+  if (S.p && st !== 1 && st !== 3) {
+    if (!stuckSince) stuckSince = t;
+    else if (t - stuckSince > 2500) {
+      showBanner('tap', 'Touche la vidéo pour lancer la lecture : ton téléphone bloque le démarrage automatique.');
+      if (retries < 2 && t >= quietUntil) {
+        retries++; suppress(1200);
+        if (st === 2) { const want = expectedPos(); if (Math.abs(ct - want) > 0.8) player.seekTo(want, true); }
+        player.playVideo();
+      }
+    }
+  } else {
+    stuckSince = 0;
+    if (st === 1 || !S.p) hideBanner('tap');
+  }
+
+  // 2. Avance ou retour fait à la main (la mise en mémoire tampon ne fait jamais reculer le temps).
+  const stable = st === 1 || st === 2;
+  if (t < suppressUntil) { if (stable) last = { ct, st, t }; return; }
+  if (stable && last && playedSinceApply) {
+    const exp = last.ct + (last.st === 1 ? ((t - last.t) / 1000) * (S.r || 1) : 0);
+    if (ct > exp + 1.5 || ct < last.ct - 1) { last = { ct, st, t }; propose({ p: st === 1, pos: ct }); return; }
+  }
+  if (stable) last = { ct, st, t };
+
+  // 3. Petits décalages : on recale.
+  if (S.p && st === 1) {
+    const want = expectedPos();
+    if (Math.abs(ct - want) > 1 && t - lastFix > 4000) { lastFix = t; suppress(1500); player.seekTo(want, true); }
+  } else if (!S.p && st === 1) {
+    suppress(1000); player.pauseVideo();
+  }
+}, 500);
+
+/* ================= Liens YouTube ================= */
+
+function parseTime(t) {
+  if (!t) return 0;
+  if (/^\d+$/.test(t)) return +t;
+  const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+  return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+}
+function parseYouTube(input) {
+  input = (input || '').trim();
+  if (/^[\w-]{11}$/.test(input)) return { id: input, t: 0 };
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(input) ? input : 'https://' + input); } catch (e) { return null; }
+  const h = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  let id = null;
+  if (h === 'youtu.be') id = u.pathname.split('/')[1];
+  else if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+    id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live|v)\/([\w-]{11})/) || [])[1];
+  }
+  if (!id || !/^[\w-]{11}$/.test(id)) return null;
+  return { id, t: parseTime(u.searchParams.get('t') || u.searchParams.get('start')) };
+}
+
+/* ================= Appel vocal ================= */
+
+const remoteAudio = $('remoteAudio');
+let inCall = false, localStream = null, media = null, muted = false, callStart = 0, callFails = 0;
+
+async function startCall() {
+  if (inCall) return;
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+    showBanner('err', "L'appel a besoin d'une page en https et d'un navigateur à jour.");
+    return;
+  }
+  $('btnCall').disabled = true;
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false,
+    });
+  } catch (e) {
+    $('btnCall').disabled = false;
+    showBanner('err', e && e.name === 'NotAllowedError'
+      ? 'Micro refusé. Autorise le micro pour ce site dans les réglages du navigateur, puis réessaie.'
+      : "Impossible d'accéder au micro.");
+    return;
+  }
+  $('btnCall').disabled = false;
+  inCall = true; muted = false; callFails = 0;
+  remoteAudio.play().catch(() => {}); // profite de l'appui pour autoriser le son
+  send({ t: 'call', on: true });
+  maybeHostCalls();
+  renderCall();
+}
+
+// C'est toujours l'hôte qui compose, pour éviter que les deux appellent en même temps.
+function maybeHostCalls() {
+  if (role !== 'host' || !inCall || !partnerInCall || media || !conn || !conn.open || !localStream || !peer) return;
+  if (callFails > 3) return;
+  let mc = null;
+  try { mc = peer.call(conn.peer, localStream); } catch (e) {}
+  if (mc) wireMedia(mc);
+  renderCall();
+}
+function onIncomingCall(mc) {
+  if (!inCall || !localStream || !conn || mc.peer !== conn.peer) { try { mc.close(); } catch (e) {} return; }
+  mc.answer(localStream);
+  wireMedia(mc);
+  renderCall();
+}
+function wireMedia(mc) {
+  if (media && media !== mc) { const old = media; media = null; try { old.close(); } catch (e) {} }
+  media = mc;
+  let gotStream = false;
+  mc.on('stream', (rs) => {
+    if (media !== mc) return;
+    gotStream = true; callFails = 0;
+    if (remoteAudio.srcObject !== rs) remoteAudio.srcObject = rs;
+    remoteAudio.play().then(() => hideBanner('audio')).catch(() => showBanner('audio', 'Touche ici pour entendre ton pote.'));
+    if (!callStart) callStart = Date.now();
+    renderCall();
+  });
+  const end = () => {
+    if (media !== mc) return;
+    media = null; callStart = 0; remoteAudio.srcObject = null;
+    if (!gotStream && ++callFails > 3) showBanner('err', "L'appel n'arrive pas à se connecter sur ce réseau. Essaie en Wi-Fi, ou ajoute un relais (voir le guide).");
+    renderCall();
+    setTimeout(maybeHostCalls, 1500);
+  };
+  mc.on('close', end);
+  mc.on('error', end);
+  const pc = mc.peerConnection;
+  if (pc) pc.addEventListener('iceconnectionstatechange', () => {
+    if (pc.iceConnectionState === 'failed') { try { mc.close(); } catch (e) {} end(); }
+  });
+}
+function closeMedia() {
+  const m = media; media = null; callStart = 0;
+  if (m) { try { m.close(); } catch (e) {} }
+  remoteAudio.srcObject = null;
+}
+function hangUp() {
+  inCall = false; muted = false;
+  if (localStream) localStream.getTracks().forEach((tr) => tr.stop());
+  localStream = null;
+  closeMedia();
+  send({ t: 'call', on: false });
+  renderCall();
+}
+function toggleMute() {
+  muted = !muted;
+  if (localStream) localStream.getAudioTracks().forEach((tr) => { tr.enabled = !muted; });
+  renderCall();
+}
+
+/* ================= Affichage ================= */
+
+let bannerKind = null;
+function showBanner(kind, text) {
+  const b = $('banner');
+  bannerKind = kind; b.className = 'banner ' + kind; b.textContent = text; b.hidden = false;
+}
+function hideBanner(kind) {
+  if (kind && kind !== bannerKind) return;
+  bannerKind = null; $('banner').hidden = true;
+}
+$('banner').addEventListener('click', () => {
+  if (bannerKind === 'audio') remoteAudio.play().then(() => hideBanner('audio')).catch(() => {});
+  else if (bannerKind === 'err') hideBanner('err');
+});
+
+let toastTimer = null;
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+function renderPill() {
+  const pill = $('pill'), txt = $('pillText');
+  let cls = '', text;
+  if (location.protocol === 'file:') { cls = 'bad'; text = 'Ouvre la page en ligne'; }
+  else if (roomFull) { cls = 'bad'; text = 'Salle pleine'; }
+  else if (conn && conn.open) { cls = 'ok'; text = 'Avec ' + (partnerName || 'ton pote'); }
+  else if (netBad) { cls = 'bad'; text = 'Hors ligne, reconnexion…'; }
+  else if (peer && peer.open && role === 'host') text = 'En attente de ton pote';
+  else text = 'Connexion…';
+  pill.className = 'pill ' + cls; txt.textContent = text;
+}
+
+function renderNow() {
+  const el = $('now');
+  $('empty').hidden = !!S.v;
+  if (!S.v) { el.hidden = true; return; }
+  let title = '';
+  try { title = (player && player.getVideoData && player.getVideoData().title) || ''; } catch (e) {}
+  el.textContent = '';
+  const b = document.createElement('b'); b.textContent = title || 'Vidéo YouTube';
+  el.append(b);
+  if (S.li) el.append(' · lancée par ' + (S.li === myId ? 'toi' : S.lb || 'ton pote'));
+  el.hidden = false;
+}
+
+function renderCall() {
+  const who = partnerName || 'ton pote';
+  const connected = !!(conn && conn.open);
+  const live = !!(media && remoteAudio.srcObject);
+  let title, sub;
+  $('btnCall').hidden = inCall; $('btnMute').hidden = !inCall; $('btnHang').hidden = !inCall;
+  $('callDot').hidden = !(live || (!inCall && partnerInCall));
+  if (!inCall) {
+    if (partnerInCall && connected) {
+      title = (partnerName || 'Ton pote') + ' est en appel';
+      sub = "Rejoins l'appel pour discuter pendant la vidéo.";
+      $('btnCallText').textContent = "Rejoindre l'appel";
+    } else {
+      title = 'Appel vocal';
+      sub = connected ? 'Lance l’appel : ' + who + ' pourra te rejoindre d’un geste.' : 'Tu pourras appeler dès que ton pote sera connecté.';
+      $('btnCallText').textContent = "Démarrer l'appel";
+    }
+  } else if (live) {
+    title = 'En appel avec ' + who;
+    sub = (muted ? 'Ton micro est coupé · ' : '') + fmtTime((Date.now() - callStart) / 1000);
+  } else if (connected && partnerInCall) {
+    title = "Connexion de l'appel…"; sub = 'Ça prend quelques secondes.';
+  } else {
+    title = 'Tu es en appel';
+    sub = connected ? 'En attente que ' + who + ' rejoigne l’appel…' : 'En attente de ton pote…';
+  }
+  $('callTitle').textContent = title; $('callSub').textContent = sub;
+  $('btnMuteText').textContent = muted ? 'Réactiver le micro' : 'Couper le micro';
+  $('btnMute').setAttribute('aria-pressed', String(muted));
+}
+setInterval(() => { if (callStart) renderCall(); }, 1000);
+
+function renderInvite() {
+  const connected = !!(conn && conn.open);
+  $('inviteTitle').textContent = connected ? 'Lien de la salle' : 'Invite ton pote';
+  $('inviteSub').textContent = connected
+    ? 'Tu es connecté avec ' + (partnerName || 'ton pote') + '. Garde ce lien pour vous retrouver.'
+    : 'Envoie-lui ce lien. Vous serez dans la même salle, sans rien installer.';
+}
+
+function render() { renderPill(); renderNow(); renderCall(); renderInvite(); }
+
+/* ================= Boutons ================= */
+
+$('urlForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const r = parseYouTube($('url').value);
+  const err = $('urlErr');
+  if (!r) { err.textContent = "Ce lien n'a pas l'air d'être une vidéo YouTube."; err.hidden = false; return; }
+  err.hidden = true; $('url').value = ''; $('url').blur();
+  propose({ v: r.id, p: true, pos: r.t, r: 1, li: myId, lb: meLabel() }, true);
+});
+$('btnCall').addEventListener('click', startCall);
+$('btnHang').addEventListener('click', hangUp);
+$('btnMute').addEventListener('click', toggleMute);
+
+function flash(btn, text) {
+  const old = btn.dataset.label || btn.textContent;
+  btn.dataset.label = old; btn.textContent = text;
+  setTimeout(() => { btn.textContent = old; }, 1800);
+}
+$('btnCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(roomUrl); flash($('btnCopy'), 'Lien copié'); }
+  catch (e) {
+    const range = document.createRange(); range.selectNodeContents($('link'));
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    flash($('btnCopy'), 'Lien sélectionné');
+  }
+});
+if (navigator.share) {
+  $('btnShare').hidden = false;
+  $('btnShare').addEventListener('click', () => {
+    navigator.share({ title: 'Canapé', text: 'Viens regarder une vidéo avec moi :', url: roomUrl }).catch(() => {});
+  });
+}
+let nameTimer = null;
+$('name').addEventListener('input', () => {
+  myName = cleanName($('name').value);
+  store.set('canape-name', myName);
+  clearTimeout(nameTimer);
+  nameTimer = setTimeout(() => send({ t: 'name', name: myName }), 400);
+});
+
+/* ================= Démarrage ================= */
+
+$('link').textContent = roomUrl;
+$('roomCode').textContent = code;
+$('name').value = myName;
+render();
+
+if (location.protocol === 'file:') {
+  showBanner('err', "Ouvre cette page depuis son adresse en ligne (https://…), pas comme fichier : YouTube et l'appel ne marchent pas en fichier local.");
+} else {
+  loadScript('https://www.youtube.com/iframe_api')
+    .catch(() => showBanner('err', 'Impossible de charger le lecteur YouTube. Vérifie ta connexion puis recharge la page.'));
+  (window.Peer ? Promise.resolve() : loadScript(PEERJS_URLS[0]).catch(() => loadScript(PEERJS_URLS[1])))
+    .then(() => { if (!window.Peer) throw new Error('PeerJS'); join(); })
+    .catch(() => {
+      netBad = true; render();
+      showBanner('err', 'Impossible de charger le module de connexion. Vérifie ta connexion puis recharge la page.');
+    });
+}
+})();
+</script>
+</body>
+</html>
