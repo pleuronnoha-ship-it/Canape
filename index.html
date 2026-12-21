@@ -88,7 +88,22 @@ body.src .stage,body.src #urlForm,body.src #urlErr,body.src #callCard,body.src #
 .toast.on{opacity:1}
 .banner{margin:10px 16px 0;padding:12px 14px;border-radius:12px;font-size:15px;background:#3a1f19;color:#ffd9cd;border:1px solid #6b3024}
 .banner.tap,.banner.audio,.banner.share{background:#173129;color:#d4f6ec;border-color:#2c5d50;cursor:pointer}
-.now{margin:10px 16px 0;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nowRow{display:flex;align-items:center;gap:10px;margin:10px 16px 0}
+.now{margin:0;flex:1 1 auto;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cine{min-height:38px;padding:0 14px;font-size:14px;flex:none;margin-left:auto}
+body.cinema{overflow:hidden}
+body.cinema .screen{position:fixed;inset:0;z-index:50;width:auto;height:auto;aspect-ratio:auto;border-radius:0;margin:0}
+.screen:fullscreen{aspect-ratio:auto;border-radius:0}
+.screen:-webkit-full-screen{aspect-ratio:auto;border-radius:0;width:100%;height:100%}
+body.cinema #btnFull{display:none}
+.bubble{position:absolute;left:0;top:0;z-index:4;height:min(34vh,240px);aspect-ratio:3/4;border-radius:18px;overflow:hidden;background:#000;box-shadow:0 8px 28px #000a,0 0 0 2px #ffffff30;touch-action:none;cursor:grab;transition:transform .25s ease;will-change:transform;user-select:none;-webkit-user-select:none}
+.bubble.small{height:min(20vh,130px)}
+.bubble.wide{height:auto;width:min(46vw,320px)}
+.bubble.wide.small{height:auto;width:min(28vw,180px)}
+.bubble.dragging{transition:none;cursor:grabbing}
+.bubble video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.bubble span{position:absolute;left:6px;bottom:6px;font-size:12px;background:#000b;color:#fff;padding:2px 8px;border-radius:999px;pointer-events:none;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exitFs{position:absolute;z-index:5;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
 .now b{color:var(--ink);font-weight:650}
 .visio{display:flex;gap:10px;margin:10px 16px 0;align-items:flex-start}
 .tile{position:relative;margin:0;flex:1 1 0;aspect-ratio:3/4;max-height:52vh;background:#000;border-radius:14px;overflow:hidden;cursor:pointer}
@@ -97,10 +112,10 @@ body.src .stage,body.src #urlForm,body.src #urlErr,body.src #callCard,body.src #
 .tile.mirror video{transform:scaleX(-1)}
 .tile figcaption{position:absolute;left:8px;bottom:8px;background:#000b;color:#fff;font-size:13px;padding:3px 9px;border-radius:999px;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .flip{position:absolute;right:6px;top:6px}
-@media (min-width:700px){.stage{margin:0}.screen{border-radius:var(--r)}.banner,.now,.visio{margin-left:0;margin-right:0}.visio{max-width:620px}.tile{aspect-ratio:4/3}}
+@media (min-width:700px){.stage{margin:0}.screen{border-radius:var(--r)}.banner,.nowRow,.visio{margin-left:0;margin-right:0}.visio{max-width:620px}.tile{aspect-ratio:4/3}}
 </style>
 <section class="stage" aria-label="Vidéo">
-  <div class="screen">
+  <div id="screen" class="screen">
     <div id="player"></div>
     <div id="empty" class="empty">
       <svg viewBox="0 0 240 130" aria-hidden="true"><rect x="30" y="14" width="180" height="66" rx="20" fill="#ff5c39"/><rect x="6" y="48" width="48" height="60" rx="18" fill="#e04a2b"/><rect x="186" y="48" width="48" height="60" rx="18" fill="#e04a2b"/><rect x="48" y="66" width="70" height="32" rx="11" fill="#ff8a6b"/><rect x="122" y="66" width="70" height="32" rx="11" fill="#ff8a6b"/><rect x="38" y="94" width="164" height="16" rx="6" fill="#c7401f"/><rect x="30" y="108" width="10" height="16" rx="3" fill="#7a2a16"/><rect x="200" y="108" width="10" height="16" rx="3" fill="#7a2a16"/></svg>
@@ -115,9 +130,20 @@ body.src .stage,body.src #urlForm,body.src #urlErr,body.src #callCard,body.src #
       </div>
     </div>
     <div id="toast" class="toast" aria-live="polite"></div>
+    <div id="bubble" class="bubble" hidden aria-label="Caméra de ton copain">
+      <video id="bubbleVideo" playsinline autoplay muted></video>
+      <span id="bubbleName">Ton copain</span>
+    </div>
+    <button id="btnExitFs" class="mini exitFs" type="button" hidden>Quitter le plein écran</button>
   </div>
   <div id="banner" class="banner" role="alert" hidden></div>
-  <p id="now" class="now" hidden></p>
+  <div class="nowRow">
+    <p id="now" class="now" hidden></p>
+    <button id="btnCinema" class="soft cine" type="button" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z"/></svg>
+      Plein écran
+    </button>
+  </div>
   <div id="visio" class="visio" hidden>
     <figure id="tileRemote" class="tile" hidden title="Toucher pour agrandir">
       <video id="remoteVideo" playsinline autoplay muted></video>
@@ -633,7 +659,7 @@ const suppress = (ms) => {
 window.onYouTubeIframeAPIReady = () => {
   player = new YT.Player('player', {
     width: '100%', height: '100%', host: 'https://www.youtube.com',
-    playerVars: { playsinline: 1, rel: 0, fs: 1, origin: location.origin },
+    playerVars: { playsinline: 1, rel: 0, fs: 0, origin: location.origin }, // notre plein écran remplace celui de YouTube (pour garder la bulle)
     events: {
       onReady: () => { ytReady = true; apply(); applyVolumes(); render(); },
       onStateChange: onYtState,
@@ -869,6 +895,7 @@ function renderVisio() {
   $('visio').hidden = isSource || !(showRemote || showSelf);
   if (showRemote) remoteVideo.play().catch(() => {});
   if (showSelf) selfVideo.play().catch(() => {});
+  renderBubble();
 }
 
 async function startCall() {
@@ -1101,6 +1128,7 @@ function dropShares() {
   closeOutCalls();
 }
 function renderShare() {
+  updateCineBtn();
   const who = partnerName || 'ton copain', Who = partnerName || 'Ton copain';
   const connected = !!(conn && conn.open);
   const receiving = !!(shareIn && shareVideo.srcObject);
@@ -1166,6 +1194,114 @@ function toggleShareView(hidden) {
   if (hidden) shareVideo.pause(); else playShare();
   renderShare();
 }
+
+/* ================= Plein écran avec la bulle du copain ================= */
+
+const screenEl = $('screen'), bubble = $('bubble'), bubbleVideo = $('bubbleVideo');
+const clamp01 = (x) => Math.min(1, Math.max(0, +x || 0));
+let cinema = false, drag = null, bpos = { bx: 1, by: 1, small: false };
+try {
+  const v = JSON.parse(store.get('canape-bubble') || 'null');
+  if (v && typeof v.bx === 'number') bpos = { bx: clamp01(v.bx), by: clamp01(v.by), small: !!v.small };
+} catch (e) {}
+const fsEnabled = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+
+function enterCinema() {
+  if (cinema) return;
+  cinema = true; document.body.classList.add('cinema');
+  // Vrai plein écran quand le téléphone le permet (Android, ordi) ; sinon (iPhone) la vidéo remplit la page.
+  if (fsEnabled()) {
+    let req = null;
+    try { req = screenEl.requestFullscreen ? screenEl.requestFullscreen({ navigationUI: 'hide' }) : screenEl.webkitRequestFullscreen(); } catch (e) {}
+    Promise.resolve(req).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {});
+  }
+  renderBubble();
+}
+function exitCinema() {
+  if (!cinema) return;
+  cinema = false; document.body.classList.remove('cinema');
+  try { screen.orientation.unlock(); } catch (e) {}
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (document.webkitFullscreenElement) { try { document.webkitExitFullscreen(); } catch (e) {} }
+  renderBubble();
+}
+function onFsChange() {
+  const fs = document.fullscreenElement || document.webkitFullscreenElement;
+  if (!fs && cinema) exitCinema();          // sortie par le bouton retour ou Échap
+  else requestAnimationFrame(placeBubble);
+}
+document.addEventListener('fullscreenchange', onFsChange);
+document.addEventListener('webkitfullscreenchange', onFsChange);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && cinema) exitCinema(); });
+addEventListener('resize', () => requestAnimationFrame(placeBubble));
+addEventListener('orientationchange', () => setTimeout(placeBubble, 300));
+
+// Position de la bulle en proportion de l'écran : elle reste au même endroit quand on tourne le téléphone.
+function placeBubble() {
+  if (bubble.hidden) return;
+  const c = screenEl.getBoundingClientRect(), b = bubble.getBoundingClientRect(), m = 12;
+  const maxX = Math.max(0, c.width - b.width - 2 * m), maxY = Math.max(0, c.height - b.height - 2 * m);
+  bubble.style.transform = 'translate(' + Math.round(m + bpos.bx * maxX) + 'px,' + Math.round(m + bpos.by * maxY) + 'px)';
+}
+function fitBubble() {
+  const w = bubbleVideo.videoWidth, h = bubbleVideo.videoHeight;
+  if (w && h) {   // caméra en largeur (ordi) ou en hauteur (téléphone)
+    bubble.style.aspectRatio = w > h ? '4 / 3' : '3 / 4';
+    bubble.classList.toggle('wide', w > h);
+    requestAnimationFrame(placeBubble);
+  }
+}
+bubbleVideo.addEventListener('loadedmetadata', fitBubble);
+bubbleVideo.addEventListener('resize', fitBubble);
+
+function renderBubble() {
+  const src = remoteVideo.srcObject;
+  const show = cinema && !!(partnerCam && media && src);
+  bubble.hidden = !show;
+  bubble.classList.toggle('small', bpos.small);
+  $('btnExitFs').hidden = !cinema;
+  if (show) {
+    if (bubbleVideo.srcObject !== src) bubbleVideo.srcObject = src;
+    bubbleVideo.muted = true; bubbleVideo.play().catch(() => {});
+    $('bubbleName').textContent = partnerName || 'Ton copain';
+    requestAnimationFrame(placeBubble);
+  } else if (bubbleVideo.srcObject) bubbleVideo.srcObject = null;
+  updateCineBtn();
+}
+function updateCineBtn() {
+  $('btnCinema').hidden = isSource || !(S.v || (shareIn && shareVideo.srcObject));
+}
+
+// Glisser la bulle au doigt (ou à la souris) ; un simple appui la rapetisse ou l'agrandit.
+bubble.addEventListener('pointerdown', (e) => {
+  try { bubble.setPointerCapture(e.pointerId); } catch (err) {}
+  const b = bubble.getBoundingClientRect();
+  drag = { id: e.pointerId, dx: e.clientX - b.left, dy: e.clientY - b.top, sx: e.clientX, sy: e.clientY, moved: false, c: screenEl.getBoundingClientRect() };
+  bubble.classList.add('dragging');
+  e.preventDefault();
+});
+bubble.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 6) drag.moved = true;
+  if (!drag.moved) return;
+  const c = drag.c, b = bubble.getBoundingClientRect(), m = 12;
+  const maxX = Math.max(0, c.width - b.width - 2 * m), maxY = Math.max(0, c.height - b.height - 2 * m);
+  const x = Math.min(Math.max(e.clientX - c.left - drag.dx - m, 0), maxX);
+  const y = Math.min(Math.max(e.clientY - c.top - drag.dy - m, 0), maxY);
+  bpos.bx = maxX ? x / maxX : 0; bpos.by = maxY ? y / maxY : 0;
+  placeBubble();
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const moved = drag.moved; drag = null;
+  bubble.classList.remove('dragging');
+  if (moved) bpos.bx = bpos.bx < 0.5 ? 0 : 1;   // la bulle se colle au bord le plus proche
+  else { bpos.small = !bpos.small; bubble.classList.toggle('small', bpos.small); }
+  store.set('canape-bubble', JSON.stringify(bpos));
+  requestAnimationFrame(placeBubble);
+}
+bubble.addEventListener('pointerup', endDrag);
+bubble.addEventListener('pointercancel', endDrag);
 
 /* ================= Volume : vidéo d'un côté, voix de l'autre ================= */
 
@@ -1259,6 +1395,7 @@ function renderPill() {
 }
 
 function renderNow() {
+  updateCineBtn();
   const el = $('now');
   $('empty').hidden = !!S.v;
   if (!S.v) { el.hidden = true; return; }
@@ -1356,11 +1493,9 @@ $('btnSrcMode').addEventListener('click', () => setSourceMode(true));
 $('btnSrcQuit').addEventListener('click', () => setSourceMode(false));
 $('btnSrcShare').addEventListener('click', () => (shareStream ? stopShare() : startShare()));
 $('btnHideShare').addEventListener('click', () => toggleShareView(true));
-$('btnFull').addEventListener('click', () => {
-  const v = shareVideo;
-  if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
-  else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iPhone
-});
+$('btnFull').addEventListener('click', enterCinema);
+$('btnCinema').addEventListener('click', enterCinema);
+$('btnExitFs').addEventListener('click', exitCinema);
 
 function flash(btn, text) {
   const old = btn.dataset.label || btn.textContent;
