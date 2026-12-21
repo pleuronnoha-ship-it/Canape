@@ -48,7 +48,7 @@ main{max-width:980px;margin:0 auto;padding:0 16px 28px}
 
 <main>
 <style>
-body.src .stage,body.src #urlForm,body.src #urlErr,body.src #callCard,body.src #invite,body.src #shareCard,body.src .tips{display:none!important}
+body.src .stage,body.src #urlForm,body.src #urlErr,body.src #callCard,body.src #volCard,body.src #invite,body.src #shareCard,body.src .tips{display:none!important}
 .srcCard{margin-top:6px}
 .steps{margin:14px 0 0;padding-left:20px;color:var(--mute);font-size:15px}
 .steps li{margin-bottom:6px}
@@ -90,7 +90,14 @@ body.src .stage,body.src #urlForm,body.src #urlErr,body.src #callCard,body.src #
 .banner.tap,.banner.audio,.banner.share{background:#173129;color:#d4f6ec;border-color:#2c5d50;cursor:pointer}
 .now{margin:10px 16px 0;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .now b{color:var(--ink);font-weight:650}
-@media (min-width:700px){.stage{margin:0}.screen{border-radius:var(--r)}.banner,.now{margin-left:0;margin-right:0}}
+.visio{display:flex;gap:10px;margin:10px 16px 0;align-items:flex-start}
+.tile{position:relative;margin:0;flex:1 1 0;aspect-ratio:3/4;max-height:52vh;background:#000;border-radius:14px;overflow:hidden;cursor:pointer}
+.tile.self{flex:0 0 34%;cursor:default}
+.tile video{width:100%;height:100%;object-fit:cover;display:block}
+.tile.mirror video{transform:scaleX(-1)}
+.tile figcaption{position:absolute;left:8px;bottom:8px;background:#000b;color:#fff;font-size:13px;padding:3px 9px;border-radius:999px;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flip{position:absolute;right:6px;top:6px}
+@media (min-width:700px){.stage{margin:0}.screen{border-radius:var(--r)}.banner,.now,.visio{margin-left:0;margin-right:0}.visio{max-width:620px}.tile{aspect-ratio:4/3}}
 </style>
 <section class="stage" aria-label="Vidéo">
   <div class="screen">
@@ -111,6 +118,17 @@ body.src .stage,body.src #urlForm,body.src #urlErr,body.src #callCard,body.src #
   </div>
   <div id="banner" class="banner" role="alert" hidden></div>
   <p id="now" class="now" hidden></p>
+  <div id="visio" class="visio" hidden>
+    <figure id="tileRemote" class="tile" hidden title="Toucher pour agrandir">
+      <video id="remoteVideo" playsinline autoplay muted></video>
+      <figcaption id="remoteName">Ton copain</figcaption>
+    </figure>
+    <figure id="tileSelf" class="tile self mirror" hidden>
+      <video id="selfVideo" playsinline autoplay muted></video>
+      <figcaption>Toi</figcaption>
+      <button id="btnFlip" class="mini flip" type="button" hidden>Retourner</button>
+    </figure>
+  </div>
 </section>
 
 <style>
@@ -137,6 +155,9 @@ body.src .stage,body.src #urlForm,body.src #urlErr,body.src #callCard,body.src #
 @keyframes pulse{70%{box-shadow:0 0 0 9px #46c9a800}100%{box-shadow:0 0 0 0 #46c9a800}}
 .link{margin-top:12px;background:#0e0b0f;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 .name{display:block;margin-top:14px;font-size:14px;color:var(--mute)}
+.vol{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;margin-top:12px;font-size:15px}
+.vol output{color:var(--mute);font-variant-numeric:tabular-nums}
+.vol input{grid-column:1/-1;width:100%;min-height:36px;padding:0;border:0;background:none;accent-color:var(--hot)}
 .name input{margin-top:6px}
 </style>
 <div class="cards">
@@ -152,8 +173,21 @@ body.src .stage,body.src #urlForm,body.src #urlErr,body.src #callCard,body.src #
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>
         <span id="btnMuteText">Couper le micro</span>
       </button>
+      <button id="btnCam" class="soft" type="button" aria-pressed="false" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6h11a2 2 0 0 1 2 2v1.5l4-2.5v10l-4-2.5V16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
+        <span id="btnCamText">Activer la caméra</span>
+      </button>
       <button id="btnHang" class="ghost" type="button" hidden>Raccrocher</button>
     </div>
+  </section>
+
+  <section id="volCard" class="card" aria-label="Volume">
+    <div class="h">Volume</div>
+    <label class="vol"><span>Vidéo (YouTube et partage d'écran)</span><output id="volVideoOut">100 %</output>
+      <input id="volVideo" type="range" min="0" max="100" step="5" value="100"></label>
+    <label class="vol"><span id="volVoiceLabel">Voix de ton copain</span><output id="volVoiceOut">100 %</output>
+      <input id="volVoice" type="range" min="0" max="200" step="5" value="100"></label>
+    <p id="volHint" class="sub" hidden>Sur iPhone, le son de YouTube suit les boutons du téléphone : pour équilibrer, monte ou baisse plutôt la voix de ton copain.</p>
   </section>
 
   <section id="invite" class="card" aria-label="Invitation">
@@ -411,7 +445,7 @@ function adoptConn(c) {
   c.on('close', () => onConnClose(c));
   c.on('error', () => onConnClose(c));
   send(isSource ? { t: 'hello', name: srcName(), src: true, screen: !!shareStream }
-                : { t: 'hello', name: myName, call: inCall, screen: !!shareStream });
+                : { t: 'hello', name: myName, call: inCall, cam: camOn, screen: !!shareStream });
   if (role === 'host') { send({ t: 'state', s: S }); pushSources(); pushViewers(); }
   else pingBurst();
   render();
@@ -419,7 +453,7 @@ function adoptConn(c) {
 
 function onConnClose(c) {
   if (!c || c !== conn) return;
-  conn = null; partnerInCall = false;
+  conn = null; partnerInCall = false; partnerCam = false;
   closeMedia(); dropShares(); viewers = [];
   render();
   if (role === 'host') pushViewers(); else scheduleJoin(1500);
@@ -430,7 +464,7 @@ function onMsg(m) {
   lastSeen = Date.now();
   switch (m.t) {
     case 'hello':
-      partnerName = cleanName(m.name); partnerInCall = !!m.call; partnerSharing = !!m.screen;
+      partnerName = cleanName(m.name); partnerInCall = !!m.call; partnerCam = !!m.cam; partnerSharing = !!m.screen;
       maybeHostCalls(); sendScreen(); render(); break;
     case 'screen':
       partnerSharing = !!m.on;
@@ -439,6 +473,8 @@ function onMsg(m) {
       renderShare(); break;
     case 'name':
       partnerName = cleanName(m.name); render(); break;
+    case 'cam':
+      partnerCam = !!m.on; renderVisio(); break;
     case 'state': {
       if (role !== 'guest') return;
       const s = cleanState(m.s);
@@ -455,7 +491,7 @@ function onMsg(m) {
     case 'pong': onPong(m); break;
     case 'call':
       partnerInCall = !!m.on;
-      if (!partnerInCall) closeMedia(); else maybeHostCalls();
+      if (!partnerInCall) { partnerCam = false; closeMedia(); } else maybeHostCalls();
       renderCall(); break;
     case 'viewers':
       if (role !== 'source' || !Array.isArray(m.ids)) return;
@@ -507,6 +543,7 @@ document.addEventListener('visibilitychange', () => {
   if (!peer || peer.destroyed) { if (!roomFull) join(); return; }
   if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
   if (role !== 'host' && !(conn && conn.open)) scheduleJoin(300);
+  if (actx && actx.state !== 'running') getCtx();   // le son logiciel peut avoir été suspendu en arrière-plan
   apply();
 });
 
@@ -598,7 +635,7 @@ window.onYouTubeIframeAPIReady = () => {
     width: '100%', height: '100%', host: 'https://www.youtube.com',
     playerVars: { playsinline: 1, rel: 0, fs: 1, origin: location.origin },
     events: {
-      onReady: () => { ytReady = true; apply(); render(); },
+      onReady: () => { ytReady = true; apply(); applyVolumes(); render(); },
       onStateChange: onYtState,
       onPlaybackRateChange: onYtRate,
       onError: onYtError,
@@ -642,7 +679,7 @@ function apply() {
 // Actions faites directement dans le lecteur YouTube de ce téléphone.
 function onYtState(e) {
   const st = e.data;
-  if (st === 1) { playedSinceApply = true; retries = 0; stuckSince = 0; hideBanner('tap'); }
+  if (st === 1) { playedSinceApply = true; retries = 0; stuckSince = 0; hideBanner('tap'); try { player.setVolume(volVideo); } catch (e) {} }
   renderNow();
   if (Date.now() < quietUntil || !S.v || curVid !== S.v) return;
   const ct = player.getCurrentTime() || 0;
@@ -731,10 +768,108 @@ function parseYouTube(input) {
   return { id, t: parseTime(u.searchParams.get('t') || u.searchParams.get('start')) };
 }
 
-/* ================= Appel vocal ================= */
+/* ================= Appel (voix + visio) ================= */
 
-const remoteAudio = $('remoteAudio');
+const remoteAudio = $('remoteAudio'), remoteVideo = $('remoteVideo'), selfVideo = $('selfVideo');
 let inCall = false, localStream = null, media = null, muted = false, callStart = 0, callFails = 0;
+let camOn = false, camTrack = null, camFacing = 'user', partnerCam = false, camBusy = false;
+const MIC = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+const CAM = () => ({ facingMode: camFacing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } });
+
+// Image noire : elle réserve la place de la caméra dans l'appel, pour l'allumer plus tard sans raccrocher.
+function blankTrack() {
+  try {
+    const c = document.createElement('canvas'); c.width = 160; c.height = 120;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 160, 120);
+    return (c.captureStream && c.captureStream(1).getVideoTracks()[0]) || null;
+  } catch (e) { return null; }
+}
+// Change la piste son ou image envoyée, en plein appel et sans le couper.
+function senderOf(kind) {
+  const pc = media && media.peerConnection;
+  if (!pc) return null;
+  const t = pc.getTransceivers && pc.getTransceivers().find((x) => x.receiver && x.receiver.track && x.receiver.track.kind === kind);
+  return t ? t.sender : pc.getSenders().find((x) => x.track && x.track.kind === kind) || null;
+}
+async function swapTrack(kind, tr) {
+  if (localStream) {
+    for (const old of (kind === 'video' ? localStream.getVideoTracks() : localStream.getAudioTracks())) {
+      if (old === tr) continue;
+      localStream.removeTrack(old);
+      if (old !== camTrack) old.stop();
+    }
+    if (tr && !localStream.getTracks().includes(tr)) localStream.addTrack(tr);
+  }
+  const snd = senderOf(kind);
+  if (snd) { try { await snd.replaceTrack(tr); } catch (e) {} }
+}
+async function toggleCam() {
+  if (camBusy || !inCall) return;
+  camBusy = true;
+  try {
+    if (camOn) {
+      const old = camTrack; camOn = false; camTrack = null;
+      await swapTrack('video', blankTrack());
+      if (old) old.stop();
+    } else {
+      let s;
+      try {
+        // micro et caméra ensemble : sur iPhone, demander la caméra seule peut couper le micro
+        s = await navigator.mediaDevices.getUserMedia({ audio: MIC, video: CAM() });
+      } catch (e) {
+        showBanner('err', e && e.name === 'NotAllowedError'
+          ? 'Caméra refusée. Autorise la caméra pour ce site dans les réglages du navigateur, puis réessaie.'
+          : "Impossible d'ouvrir la caméra.");
+        return;
+      }
+      const a = s.getAudioTracks()[0], v = s.getVideoTracks()[0];
+      if (a) { a.enabled = !muted; await swapTrack('audio', a); }
+      camTrack = v; camOn = !!v;
+      if (v) v.addEventListener('ended', () => { if (camTrack === v) toggleCam(); });
+      await swapTrack('video', v);
+    }
+    send({ t: 'cam', on: camOn });
+  } finally {
+    camBusy = false; renderCall(); renderVisio();
+  }
+}
+async function flipCam() {
+  if (!camOn || camBusy) return;
+  camBusy = true;
+  try {
+    camFacing = camFacing === 'user' ? 'environment' : 'user';
+    const old = camTrack; if (old) old.stop();   // libère la caméra avant d'ouvrir l'autre
+    let v = null;
+    try { v = (await navigator.mediaDevices.getUserMedia({ video: CAM(), audio: false })).getVideoTracks()[0]; } catch (e) {}
+    if (!v) {
+      camOn = false; camTrack = null; camFacing = 'user';
+      await swapTrack('video', blankTrack());
+      send({ t: 'cam', on: false });
+      showBanner('err', "Impossible de changer de caméra.");
+      return;
+    }
+    camTrack = v;
+    v.addEventListener('ended', () => { if (camTrack === v) toggleCam(); });
+    await swapTrack('video', v);
+  } finally {
+    camBusy = false; renderCall(); renderVisio();
+  }
+}
+function renderVisio() {
+  const showRemote = !!(partnerCam && media && remoteVideo.srcObject);
+  const showSelf = !!(camOn && camTrack);
+  if (showSelf) {
+    const cur = selfVideo.srcObject && selfVideo.srcObject.getVideoTracks()[0];
+    if (cur !== camTrack) selfVideo.srcObject = new MediaStream([camTrack]);
+  } else if (selfVideo.srcObject) selfVideo.srcObject = null;
+  $('tileRemote').hidden = !showRemote; $('tileSelf').hidden = !showSelf;
+  $('tileSelf').classList.toggle('mirror', camFacing === 'user');
+  $('remoteName').textContent = partnerName || 'Ton copain';
+  $('btnFlip').hidden = !(showSelf && isMobile);
+  $('visio').hidden = isSource || !(showRemote || showSelf);
+  if (showRemote) remoteVideo.play().catch(() => {});
+  if (showSelf) selfVideo.play().catch(() => {});
+}
 
 async function startCall() {
   if (inCall) return;
@@ -755,8 +890,11 @@ async function startCall() {
     return;
   }
   $('btnCall').disabled = false;
+  const v = camTrack || blankTrack();   // place réservée pour la caméra
+  if (v) localStream.addTrack(v);
   inCall = true; muted = false; callFails = 0;
   remoteAudio.play().catch(() => {}); // profite de l'appui pour autoriser le son
+  getCtx();
   send({ t: 'call', on: true });
   maybeHostCalls();
   renderCall();
@@ -786,13 +924,14 @@ function wireMedia(mc) {
     if (media !== mc) return;
     gotStream = true; callFails = 0;
     if (remoteAudio.srcObject !== rs) remoteAudio.srcObject = rs;
+    if (remoteVideo.srcObject !== rs) { remoteVideo.muted = true; remoteVideo.srcObject = rs; } // le son passe par remoteAudio
     remoteAudio.play().then(() => hideBanner('audio')).catch(() => showBanner('audio', 'Touche ici pour entendre ton copain.'));
     if (!callStart) callStart = Date.now();
-    renderCall();
+    renderCall(); renderVisio(); applyVolumes();
   });
   const end = () => {
     if (media !== mc) return;
-    media = null; callStart = 0; remoteAudio.srcObject = null;
+    media = null; callStart = 0; remoteAudio.srcObject = null; remoteVideo.srcObject = null; renderVisio(); applyVolumes();
     if (!gotStream && ++callFails > 3) showBanner('err', "L'appel n'arrive pas à se connecter sur ce réseau. Essaie en Wi-Fi, ou ajoute un relais (voir le guide).");
     renderCall();
     setTimeout(maybeHostCalls, 1500);
@@ -807,15 +946,16 @@ function wireMedia(mc) {
 function closeMedia() {
   const m = media; media = null; callStart = 0;
   if (m) { try { m.close(); } catch (e) {} }
-  remoteAudio.srcObject = null;
+  remoteAudio.srcObject = null; remoteVideo.srcObject = null;
+  renderVisio(); applyVolumes();
 }
 function hangUp() {
-  inCall = false; muted = false;
+  inCall = false; muted = false; camOn = false; camTrack = null;
   if (localStream) localStream.getTracks().forEach((tr) => tr.stop());
   localStream = null;
   closeMedia();
   send({ t: 'call', on: false });
-  renderCall();
+  renderCall(); renderVisio();
 }
 function toggleMute() {
   muted = !muted;
@@ -937,8 +1077,11 @@ function onScreenCall(mc) {
   renderShare();
 }
 function playShare() {
+  if (shareRoute.src && shareRoute.stream === shareVideo.srcObject) {   // le son passe déjà par le volume logiciel
+    shareVideo.play().catch(() => {}); return;
+  }
   shareVideo.muted = false;
-  shareVideo.play().then(() => hideBanner('share')).catch(() => {
+  shareVideo.play().then(() => { hideBanner('share'); applyVolumes(); }).catch(() => {
     // le téléphone refuse le son sans appui : on lance l'image muette et on propose d'activer le son
     shareVideo.muted = true;
     shareVideo.play().catch(() => {});
@@ -947,7 +1090,7 @@ function playShare() {
 }
 function closeShareIn() {
   const mc = shareIn; shareIn = null; partnerSharing = false;
-  shareVideo.srcObject = null; hideBanner('share');
+  shareVideo.srcObject = null; hideBanner('share'); applyVolumes();
   if (mc) { try { mc.close(); } catch (e) {} }
 }
 // La connexion avec le copain est perdue : on coupe les flux (le partage repartira à la reconnexion).
@@ -1024,6 +1167,55 @@ function toggleShareView(hidden) {
   renderShare();
 }
 
+/* ================= Volume : vidéo d'un côté, voix de l'autre ================= */
+
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function savedVol(k, max) { const v = store.get(k); const n = v === null ? 100 : +v; return Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : 100; }
+let volVideo = savedVol('canape-vol-video', 100), volVoice = savedVol('canape-vol-voice', 200);
+let actx = null;
+function getCtx() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!actx) { try { actx = new AC(); } catch (e) { return null; } }
+  if (actx.state !== 'running' && actx.state !== 'closed') actx.resume().then(applyVolumes).catch(() => {});
+  return actx;
+}
+// Sur iPhone, une page ne peut pas changer le volume d'un lecteur : on passe alors le son
+// par un « bouton de volume » logiciel (Web Audio), qui permet aussi d'aller au-delà de 100 %.
+const voiceRoute = { stream: null, src: null, gain: null, muted: false };
+const shareRoute = { stream: null, src: null, gain: null, muted: false };
+function routeVolume(route, el, stream, vol) {
+  const ctx = actx;
+  const wantGraph = !!stream && (vol > 1 || (isIOS && vol !== 1));
+  if (wantGraph && ctx && ctx.state === 'running') {
+    if (route.stream !== stream || !route.src) {
+      if (route.src) { try { route.src.disconnect(); } catch (e) {} route.src = null; }
+      try {
+        route.src = ctx.createMediaStreamSource(stream);
+        if (!route.gain) { route.gain = ctx.createGain(); route.gain.connect(ctx.destination); }
+        route.src.connect(route.gain);
+        route.stream = stream;
+      } catch (e) { route.src = null; route.stream = null; }
+    }
+    if (route.src) {
+      route.gain.gain.value = vol;
+      el.muted = true; route.muted = true;   // l'élément reste branché (Chrome en a besoin) mais muet
+      return;
+    }
+  }
+  if (route.src) { try { route.src.disconnect(); } catch (e) {} route.src = null; route.stream = null; }
+  if (route.muted) { el.muted = false; route.muted = false; }
+  try { el.volume = Math.min(1, vol); } catch (e) {}
+}
+function applyVolumes() {
+  $('volVideoOut').textContent = volVideo + ' %';
+  $('volVoiceOut').textContent = volVoice + ' %';
+  $('volVideo').value = volVideo; $('volVoice').value = volVoice;
+  if (player && ytReady) { try { player.setVolume(volVideo); } catch (e) {} }
+  routeVolume(voiceRoute, remoteAudio, remoteAudio.srcObject, volVoice / 100);
+  routeVolume(shareRoute, shareVideo, shareVideo.srcObject, volVideo / 100);
+}
+
 /* ================= Affichage ================= */
 
 let bannerKind = null;
@@ -1086,7 +1278,9 @@ function renderCall() {
   const connected = !!(conn && conn.open);
   const live = !!(media && remoteAudio.srcObject);
   let title, sub;
-  $('btnCall').hidden = inCall; $('btnMute').hidden = !inCall; $('btnHang').hidden = !inCall;
+  $('btnCall').hidden = inCall; $('btnMute').hidden = !inCall; $('btnHang').hidden = !inCall; $('btnCam').hidden = !inCall;
+  $('btnCamText').textContent = camOn ? 'Couper la caméra' : 'Activer la caméra';
+  $('btnCam').setAttribute('aria-pressed', String(camOn)); $('btnCam').disabled = camBusy;
   $('callDot').hidden = !(live || (!inCall && partnerInCall));
   if (!inCall) {
     if (partnerInCall && connected) {
@@ -1113,6 +1307,10 @@ function renderCall() {
 }
 setInterval(() => { if (callStart) renderCall(); }, 1000);
 
+function renderVolLabels() {
+  $('volVoiceLabel').textContent = 'Voix de ' + (partnerName || 'ton copain');
+  $('volHint').hidden = !isIOS;
+}
 function renderInvite() {
   const connected = !!(conn && conn.open);
   $('inviteTitle').textContent = connected ? 'Lien de la salle' : 'Invite ton copain';
@@ -1121,7 +1319,7 @@ function renderInvite() {
     : 'Envoie-lui ce lien. Vous serez dans la même salle, sans rien installer.';
 }
 
-function render() { renderPill(); renderNow(); renderCall(); renderInvite(); renderShare(); renderSource(); }
+function render() { renderPill(); renderNow(); renderCall(); renderVisio(); renderVolLabels(); renderInvite(); renderShare(); renderSource(); }
 
 /* ================= Boutons ================= */
 
@@ -1135,6 +1333,22 @@ $('urlForm').addEventListener('submit', (e) => {
 });
 $('btnCall').addEventListener('click', startCall);
 $('btnHang').addEventListener('click', hangUp);
+$('btnCam').addEventListener('click', toggleCam);
+for (const [id, key] of [['volVideo', 'canape-vol-video'], ['volVoice', 'canape-vol-voice']]) {
+  $(id).addEventListener('input', () => {
+    const v = Math.round(+$(id).value);
+    if (id === 'volVideo') volVideo = v; else volVoice = v;
+    store.set(key, String(v));
+    getCtx();          // le geste sur le curseur autorise le son logiciel
+    applyVolumes();
+  });
+}
+$('btnFlip').addEventListener('click', flipCam);
+$('tileRemote').addEventListener('click', () => {
+  const v = remoteVideo;
+  if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
+  else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iPhone
+});
 $('btnMute').addEventListener('click', toggleMute);
 $('btnShareScreen').addEventListener('click', () => (shareStream ? stopShare() : startShare()));
 $('btnViewShare').addEventListener('click', () => toggleShareView(!shareHidden));
@@ -1178,6 +1392,7 @@ $('name').addEventListener('input', () => {
 /* ================= Démarrage ================= */
 
 if (isSource) document.body.classList.add('src');
+applyVolumes();
 $('link').textContent = roomUrl;
 $('roomCode').textContent = code;
 $('name').value = myName;
